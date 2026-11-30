@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.nn &#8212; dipy 1.13.0.dev0+git20261124.6cffbf0 documentation</title>
+    <title>dipy.workflows.nn &#8212; dipy 1.13.0.dev0+git20261130.64f7bef documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=4cb3fd41"></script>
+    <script src="../../../_static/documentation_options.js?v=df8b7809"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -895,6 +895,7 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_nifti</span><span class="p">,</span> <span class="n">load_nifti_data</span><span class="p">,</span> <span class="n">save_nifti</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.deepn4</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeepN4</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.evac</span><span class="w"> </span><span class="kn">import</span> <span class="n">EVACPlus</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.deprecator</span><span class="w"> </span><span class="kn">import</span> <span class="n">deprecated_params</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.workflow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Workflow</span>
 
@@ -987,6 +988,7 @@ document.write(`
 
 <div class="viewcode-block" id="BiasFieldCorrectionFlow.run">
 <a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.nn.BiasFieldCorrectionFlow.run">[docs]</a>
+    <span class="nd">@deprecated_params</span><span class="p">(</span><span class="s2">"use_cuda"</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="s2">"1.13"</span><span class="p">,</span> <span class="n">until</span><span class="o">=</span><span class="s2">"1.15"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">input_files</span><span class="p">,</span>
@@ -995,7 +997,9 @@ document.write(`
         <span class="n">mask</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">method</span><span class="o">=</span><span class="s2">"bspline"</span><span class="p">,</span>
         <span class="n">threshold</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
-        <span class="n">use_cuda</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">use_cuda</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">device</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span>
+        <span class="n">num_threads</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
         <span class="n">order</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
         <span class="n">n_control_points</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
@@ -1043,7 +1047,22 @@ document.write(`
 <span class="sd">        threshold : float, optional</span>
 <span class="sd">            Threshold for cleaning the final correction field in DeepN4 method.</span>
 <span class="sd">        use_cuda : bool, optional</span>
-<span class="sd">            Use CUDA for DeepN4 bias field correction.</span>
+<span class="sd">            .. deprecated:: 1.13.0</span>
+<span class="sd">               Use ``device='cuda'`` instead. This parameter will be removed</span>
+<span class="sd">               in 1.15.0.</span>
+
+<span class="sd">            Use CUDA for DeepN4 bias field correction. Same as</span>
+<span class="sd">            ``device='cuda'``, and cannot be combined with ``device='cpu'``.</span>
+<span class="sd">        device : string, optional</span>
+<span class="sd">            Where to run DeepN4: 'auto', 'cpu' or 'cuda'. 'auto' uses CUDA if</span>
+<span class="sd">            PyTorch finds an NVIDIA GPU, otherwise the CPU, which needs no deep</span>
+<span class="sd">            learning framework. Used only for 'n4' method.</span>
+<span class="sd">        num_threads : int, optional</span>
+<span class="sd">            Number of threads to use on the CPU. If None, the value of the</span>
+<span class="sd">            ``OMP_NUM_THREADS`` environment variable is used if set, otherwise</span>
+<span class="sd">            all available cores. If &lt; 0, the maximal number of threads minus</span>
+<span class="sd">            $|num_threads + 1|$ is used (enter -1 to use as many threads as</span>
+<span class="sd">            possible). 0 raises an error. Used only for 'n4' method.</span>
 <span class="sd">        verbose : bool, optional</span>
 <span class="sd">            Print verbose output.</span>
 <span class="sd">        order : int, optional</span>
@@ -1129,8 +1148,13 @@ document.write(`
 
             <span class="n">corrected_data</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="n">method</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"n4"</span><span class="p">:</span>
-                <span class="n">deepn4_model</span> <span class="o">=</span> <span class="n">DeepN4</span><span class="p">(</span><span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span> <span class="n">use_cuda</span><span class="o">=</span><span class="n">use_cuda</span><span class="p">)</span>
-                <span class="n">deepn4_model</span><span class="o">.</span><span class="n">fetch_default_weights</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">use_cuda</span> <span class="ow">and</span> <span class="n">device</span> <span class="o">==</span> <span class="s2">"cpu"</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"use_cuda=True conflicts with device='cpu'"</span><span class="p">)</span>
+                <span class="n">deepn4_model</span> <span class="o">=</span> <span class="n">DeepN4</span><span class="p">(</span>
+                    <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span>
+                    <span class="n">device</span><span class="o">=</span><span class="s2">"cuda"</span> <span class="k">if</span> <span class="n">use_cuda</span> <span class="k">else</span> <span class="n">device</span><span class="p">,</span>
+                    <span class="n">num_threads</span><span class="o">=</span><span class="n">num_threads</span><span class="p">,</span>
+                <span class="p">)</span>
                 <span class="n">corrected_data</span> <span class="o">=</span> <span class="n">deepn4_model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="n">threshold</span><span class="p">)</span>
             <span class="k">elif</span> <span class="n">method</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"poly"</span><span class="p">,</span> <span class="s2">"bspline"</span><span class="p">,</span> <span class="s2">"auto"</span><span class="p">]:</span>
                 <span class="n">bvals</span><span class="p">,</span> <span class="n">bvecs</span> <span class="o">=</span> <span class="n">read_bvals_bvecs</span><span class="p">(</span><span class="n">bval</span><span class="p">,</span> <span class="n">bvec</span><span class="p">)</span>
@@ -1230,8 +1254,7 @@ document.write(`
 <span class="sd">            DWI b0 images before registration.</span>
 <span class="sd">        apply_deepn4 : bool, optional</span>
 <span class="sd">            If True, apply DeepN4 bias field correction to the T1 image</span>
-<span class="sd">            before the first affine registration. DeepN4 requires PyTorch</span>
-<span class="sd">            or TensorFlow.</span>
+<span class="sd">            before the first affine registration.</span>
 <span class="sd">        b0_to_t1_method : string, optional</span>
 <span class="sd">            How the b0 is aligned to the T1: 'mi' for a rigid registration</span>
 <span class="sd">            maximizing mutual information, 'bbr' to refine it with a rigid</span>

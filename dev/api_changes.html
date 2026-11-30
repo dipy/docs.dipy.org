@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>API changes &#8212; dipy 1.13.0.dev0+git20261124.6cffbf0 documentation</title>
+    <title>API changes &#8212; dipy 1.13.0.dev0+git20261130.64f7bef documentation</title>
   
   
   
@@ -45,7 +45,7 @@
   
 <link rel="stylesheet" href="_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="_static/documentation_options.js?v=4cb3fd41"></script>
+    <script src="_static/documentation_options.js?v=df8b7809"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/sg-tags.js?v=d80f6fa4"></script>
@@ -1017,6 +1017,12 @@ is now the default instead of <code class="docutils literal notranslate"><span c
 PyTorch; pass <code class="docutils literal notranslate"><span class="pre">--method</span> <span class="pre">synthseg</span></code> to keep the previous behavior. Its new
 <code class="docutils literal notranslate"><span class="pre">--device</span></code> option runs it on any GPU through WebGPU when the optional
 <code class="docutils literal notranslate"><span class="pre">wgpu</span></code> package is installed.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">dipy_correct_biasfield</span> <span class="pre">--method</span> <span class="pre">n4</span></code> (<code class="docutils literal notranslate"><span class="pre">BiasFieldCorrectionFlow</span></code>) no
+longer needs PyTorch or TensorFlow. Its new <code class="docutils literal notranslate"><span class="pre">--device</span></code> and
+<code class="docutils literal notranslate"><span class="pre">--num_threads</span></code> options choose where DeepN4 runs. With the default
+<code class="docutils literal notranslate"><span class="pre">--device</span> <span class="pre">auto</span></code>, DeepN4 runs on CUDA when PyTorch finds an NVIDIA GPU,
+where it previously ran on the CPU unless <code class="docutils literal notranslate"><span class="pre">--use_cuda</span></code> was given.
+<code class="docutils literal notranslate"><span class="pre">--use_cuda</span></code> is deprecated in favor of <code class="docutils literal notranslate"><span class="pre">--device</span> <span class="pre">cuda</span></code>.</p></li>
 </ul>
 <p><strong>Neural Networks</strong></p>
 <ul class="simple">
@@ -1027,6 +1033,24 @@ PyTorch, which is only used to run it on CUDA (<code class="docutils literal not
 TensorFlow version, which stays available in <code class="docutils literal notranslate"><span class="pre">dipy.nn.tf.synb0</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">dipy.nn.utils.load_state_dict</span></code> also reads the files saved in the legacy
 format of PyTorch &lt; 1.6.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">dipy.nn.deepn4</span></code> no longer depends on a deep learning framework:
+<code class="docutils literal notranslate"><span class="pre">DeepN4</span></code> runs on the CPU with a compiled kernel and reads the PyTorch
+weights without PyTorch, which is only used to run it on a GPU
+(<code class="docutils literal notranslate"><span class="pre">device=&quot;cuda&quot;</span></code>). The module moves from <code class="docutils literal notranslate"><span class="pre">dipy.nn.torch.deepn4</span></code> to
+<code class="docutils literal notranslate"><span class="pre">dipy.nn.deepn4</span></code>; the old location is deprecated and will be removed in
+DIPY 1.15. The <code class="docutils literal notranslate"><span class="pre">DIPY_NN_BACKEND</span></code> environment variable no longer
+switches it to the TensorFlow version, which stays available in
+<code class="docutils literal notranslate"><span class="pre">dipy.nn.tf.deepn4</span></code>. <code class="docutils literal notranslate"><span class="pre">DeepN4.load_resample</span></code> returns a NumPy array
+instead of a PyTorch tensor.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">DeepN4</span></code> gains the <code class="docutils literal notranslate"><span class="pre">device</span></code> and <code class="docutils literal notranslate"><span class="pre">num_threads</span></code> parameters. The default
+<code class="docutils literal notranslate"><span class="pre">device=&quot;auto&quot;</span></code> runs it on CUDA when PyTorch finds an NVIDIA GPU, where
+it previously ran on the CPU unless <code class="docutils literal notranslate"><span class="pre">use_cuda=True</span></code> was given.
+<code class="docutils literal notranslate"><span class="pre">use_cuda</span></code> is deprecated in favor of <code class="docutils literal notranslate"><span class="pre">device=&quot;cuda&quot;</span></code> and will be
+removed in DIPY 1.15. It now also falls back on the Apple MPS GPU, and
+raises an error with <code class="docutils literal notranslate"><span class="pre">device=&quot;cpu&quot;</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">DeepN4</span></code> loads its default weights when it is created, which downloads
+them on first use. Calling <code class="docutils literal notranslate"><span class="pre">fetch_default_weights</span></code> afterwards is no longer
+needed.</p></li>
 </ul>
 </section>
 <section id="dipy-1-12-0-changes">

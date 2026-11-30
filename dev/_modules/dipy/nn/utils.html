@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.nn.utils &#8212; dipy 1.13.0.dev0+git20261124.6cffbf0 documentation</title>
+    <title>dipy.nn.utils &#8212; dipy 1.13.0.dev0+git20261130.64f7bef documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=4cb3fd41"></script>
+    <script src="../../../_static/documentation_options.js?v=df8b7809"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -891,7 +891,15 @@ document.write(`
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scipy.ndimage</span><span class="w"> </span><span class="kn">import</span> <span class="n">affine_transform</span><span class="p">,</span> <span class="n">map_coordinates</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.unet3d</span><span class="w"> </span><span class="kn">import</span> <span class="n">pack_unet3d_weights</span><span class="p">,</span> <span class="n">unet3d_forward_cpu</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.deprecator</span><span class="w"> </span><span class="kn">import</span> <span class="n">warning_for_keywords</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">lazy_import</span>
+
+<span class="c1"># Lazy, so that running on the CPU never imports PyTorch.</span>
+<span class="n">torch_unet3d</span> <span class="o">=</span> <span class="n">lazy_import</span><span class="p">(</span><span class="s2">"dipy.nn.torch.unet3d"</span><span class="p">)</span>
+<span class="n">torch_utils</span> <span class="o">=</span> <span class="n">lazy_import</span><span class="p">(</span><span class="s2">"dipy.nn.torch.utils"</span><span class="p">)</span>
+
+<span class="n">UNET3D_DEVICES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"cpu"</span><span class="p">,</span> <span class="s2">"cuda"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="normalize">
@@ -1494,6 +1502,95 @@ document.write(`
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="s2"> is not a PyTorch state dict"</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">state</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="torch_gpu_device">
+<a class="viewcode-back" href="../../../reference/dipy.nn.html#dipy.nn.utils.torch_gpu_device">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">torch_gpu_device</span><span class="p">(</span><span class="n">device</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Find the PyTorch GPU to run a network on.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    device : str</span>
+<span class="sd">        Requested device. Only 'auto' and 'cuda' look for a GPU: 'auto'</span>
+<span class="sd">        looks for CUDA, 'cuda' for CUDA then the Apple MPS GPU.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    torch.device or None</span>
+<span class="sd">        The GPU, or None if PyTorch is missing or finds none.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">device</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"cuda"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">torch_utils</span><span class="o">.</span><span class="n">gpu_device</span><span class="p">(</span><span class="n">mps</span><span class="o">=</span><span class="n">device</span> <span class="o">==</span> <span class="s2">"cuda"</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="load_unet3d">
+<a class="viewcode-back" href="../../../reference/dipy.nn.html#dipy.nn.utils.load_unet3d">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">load_unet3d</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">torch_device</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Prepare the weights of the DeepN4 and Synb0 UNet for ``run_unet3d``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    state : dict</span>
+<span class="sd">        PyTorch state dict of the network, as NumPy arrays.</span>
+<span class="sd">    torch_device : torch.device, optional</span>
+<span class="sd">        Device to run the network on with PyTorch. If None, the network runs</span>
+<span class="sd">        on the CPU without PyTorch.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict or dipy.nn.torch.unet3d.UNet3D</span>
+<span class="sd">        Weights packed for ``unet3d_forward_cpu``, or the PyTorch network on</span>
+<span class="sd">        ``torch_device``.</span>
+<span class="sd">    """</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">weights</span> <span class="o">=</span> <span class="n">pack_unet3d_weights</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"Expected input for the provided model weights "</span>
+            <span class="s2">"do not match the declared model"</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+    <span class="k">if</span> <span class="n">torch_device</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">weights</span>
+    <span class="n">n_in</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"ec0.0.weight"</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">n_out</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"dl.bias"</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">torch_utils</span><span class="o">.</span><span class="n">load_torch_model</span><span class="p">(</span>
+        <span class="n">torch_unet3d</span><span class="o">.</span><span class="n">UNet3D</span><span class="p">(</span><span class="n">n_in</span><span class="p">,</span> <span class="n">n_out</span><span class="p">),</span> <span class="n">state</span><span class="p">,</span> <span class="n">torch_device</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="run_unet3d">
+<a class="viewcode-back" href="../../../reference/dipy.nn.html#dipy.nn.utils.run_unet3d">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">run_unet3d</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">num_threads</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Run the DeepN4 and Synb0 UNet prepared by ``load_unet3d``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    network : dict or dipy.nn.torch.unet3d.UNet3D</span>
+<span class="sd">        Output of ``load_unet3d``.</span>
+<span class="sd">    x : np.ndarray (batch, n_in, D, H, W)</span>
+<span class="sd">        Input volumes. D, H and W should be multiples of 8.</span>
+<span class="sd">    num_threads : int, optional</span>
+<span class="sd">        Number of threads to use on the CPU. If None, the value of the</span>
+<span class="sd">        ``OMP_NUM_THREADS`` environment variable is used if set, otherwise</span>
+<span class="sd">        all available cores. If &lt; 0, the maximal number of threads minus</span>
+<span class="sd">        $|num_threads + 1|$ is used (enter -1 to use as many threads as</span>
+<span class="sd">        possible). 0 raises an error. Ignored with PyTorch.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    np.ndarray (batch, n_out, D, H, W)</span>
+<span class="sd">        Network output, as float32.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
+            <span class="p">[</span><span class="n">unet3d_forward_cpu</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">network</span><span class="p">,</span> <span class="n">num_threads</span><span class="o">=</span><span class="n">num_threads</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">x</span><span class="p">]</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">torch_utils</span><span class="o">.</span><span class="n">run_torch_model</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span></div>
 
 </pre></div>
 

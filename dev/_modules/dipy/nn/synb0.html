@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.nn.synb0 &#8212; dipy 1.13.0.dev0+git20261124.6cffbf0 documentation</title>
+    <title>dipy.nn.synb0 &#8212; dipy 1.13.0.dev0+git20261130.64f7bef documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=4cb3fd41"></script>
+    <script src="../../../_static/documentation_options.js?v=df8b7809"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -892,15 +892,19 @@ document.write(`
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_fnames</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.torch.deepn4</span><span class="w"> </span><span class="kn">import</span> <span class="n">UNet3D</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.unet3d</span><span class="w"> </span><span class="kn">import</span> <span class="n">pack_unet3d_weights</span><span class="p">,</span> <span class="n">unet3d_forward_cpu</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_state_dict</span><span class="p">,</span> <span class="n">normalize</span><span class="p">,</span> <span class="n">set_logger_level</span><span class="p">,</span> <span class="n">unnormalize</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">UNET3D_DEVICES</span><span class="p">,</span>
+    <span class="n">load_state_dict</span><span class="p">,</span>
+    <span class="n">load_unet3d</span><span class="p">,</span>
+    <span class="n">normalize</span><span class="p">,</span>
+    <span class="n">run_unet3d</span><span class="p">,</span>
+    <span class="n">set_logger_level</span><span class="p">,</span>
+    <span class="n">torch_gpu_device</span><span class="p">,</span>
+    <span class="n">unnormalize</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_logger</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">get_logger</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"dipy.nn"</span><span class="p">)</span>
-
-<span class="n">torch</span><span class="p">,</span> <span class="n">have_torch</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optional_package</span><span class="p">(</span><span class="s2">"torch"</span><span class="p">,</span> <span class="n">min_version</span><span class="o">=</span><span class="s2">"2.2.0"</span><span class="p">)</span>
 
 
 <span class="n">_SYNB0_INPUT_SHAPE</span> <span class="o">=</span> <span class="p">(</span><span class="mi">77</span><span class="p">,</span> <span class="mi">91</span><span class="p">,</span> <span class="mi">77</span><span class="p">)</span>
@@ -910,7 +914,6 @@ document.write(`
 <span class="n">_SYNB0_PADDING</span> <span class="o">=</span> <span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
 <span class="n">_SYNB0_UNPAD</span> <span class="o">=</span> <span class="p">(</span><span class="nb">slice</span><span class="p">(</span><span class="kc">None</span><span class="p">),</span> <span class="mi">0</span><span class="p">,</span> <span class="nb">slice</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="nb">slice</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">),</span> <span class="nb">slice</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
 <span class="n">N_FOLDS</span> <span class="o">=</span> <span class="mi">5</span>
-<span class="n">DEVICES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"cpu"</span><span class="p">,</span> <span class="s2">"cuda"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="Synb0">
@@ -966,25 +969,21 @@ document.write(`
 <span class="sd">            possible). 0 raises an error. The matrix products use the threads</span>
 <span class="sd">            of the BLAS library.</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="n">device</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">DEVICES</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"device should be one of </span><span class="si">{</span><span class="n">DEVICES</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">device</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">device</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">UNET3D_DEVICES</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"device should be one of </span><span class="si">{</span><span class="n">UNET3D_DEVICES</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">device</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="p">)</span>
         <span class="n">log_level</span> <span class="o">=</span> <span class="s2">"INFO"</span> <span class="k">if</span> <span class="n">verbose</span> <span class="k">else</span> <span class="s2">"CRITICAL"</span>
         <span class="n">set_logger_level</span><span class="p">(</span><span class="n">log_level</span><span class="p">,</span> <span class="n">logger</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">num_threads</span> <span class="o">=</span> <span class="n">num_threads</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">torch_device</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">device</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"cuda"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">have_torch</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">torch_device</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="s2">"cuda"</span><span class="p">)</span>
-            <span class="k">elif</span> <span class="n">device</span> <span class="o">==</span> <span class="s2">"cuda"</span> <span class="ow">and</span> <span class="n">torch</span><span class="o">.</span><span class="n">backends</span><span class="o">.</span><span class="n">mps</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">torch_device</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="s2">"mps"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">torch_device</span> <span class="o">=</span> <span class="n">torch_gpu_device</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">torch_device</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">device</span> <span class="o">==</span> <span class="s2">"cuda"</span><span class="p">:</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"No GPU found by PyTorch, switching to CPU"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">device</span> <span class="o">=</span> <span class="s2">"cpu"</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">torch_device</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">torch_device</span><span class="o">.</span><span class="n">type</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Synb0 runs on </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">model</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">weights</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">network</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_default_states</span> <span class="o">=</span> <span class="p">{}</span>
 
 <div class="viewcode-block" id="Synb0.fetch_default_weights">
@@ -1005,7 +1004,9 @@ document.write(`
             <span class="n">weights_path</span> <span class="o">=</span> <span class="n">get_fnames</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"synb0_default_torch_weights"</span><span class="p">)[</span><span class="n">idx</span><span class="p">]</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fetched </span><span class="si">{</span><span class="n">weights_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_default_states</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">load_state_dict</span><span class="p">(</span><span class="n">weights_path</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_set_weights</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_default_states</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">network</span> <span class="o">=</span> <span class="n">load_unet3d</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_default_states</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="n">torch_device</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">torch_device</span>
+        <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Synb0.load_model_weights">
@@ -1026,57 +1027,8 @@ document.write(`
                 <span class="s2">"Expected input for the provided model weights "</span>
                 <span class="s2">"do not match the declared model"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_set_weights</span><span class="p">(</span><span class="n">state</span><span class="p">)</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">network</span> <span class="o">=</span> <span class="n">load_unet3d</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">torch_device</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">torch_device</span><span class="p">)</span></div>
 
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_set_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Use a state dict of the network for the predictions.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        state : dict</span>
-<span class="sd">            PyTorch state dict of the network, as NumPy arrays.</span>
-<span class="sd">        """</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">weights</span> <span class="o">=</span> <span class="n">pack_unet3d_weights</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">"Expected input for the provided model weights "</span>
-                <span class="s2">"do not match the declared model"</span>
-            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">torch_device</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">weights</span> <span class="o">=</span> <span class="n">weights</span>
-            <span class="k">return</span>
-
-        <span class="bp">self</span><span class="o">.</span><span class="n">model</span> <span class="o">=</span> <span class="n">UNet3D</span><span class="p">(</span><span class="n">n_in</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_out</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">from_numpy</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">torch_device</span><span class="p">)</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x_test</span><span class="p">):</span>
-<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Internal prediction function.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        x_test : np.ndarray (batch, 2, 80, 80, 96)</span>
-<span class="sd">            Image should match the required shape of the model, with the</span>
-<span class="sd">            axes ordered (z, x, y).</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        np.ndarray (batch, 1, 80, 80, 96)</span>
-<span class="sd">            Reconstructed b-inf image(s), with the axes ordered (z, x, y).</span>
-<span class="sd">        """</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
-                <span class="n">x_test</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">from_numpy</span><span class="p">(</span><span class="n">x_test</span><span class="p">)</span><span class="o">.</span><span class="n">float</span><span class="p">()</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">torch_device</span><span class="p">)</span>
-                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">(</span><span class="n">x_test</span><span class="p">)</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span>
-        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
-            <span class="p">[</span>
-                <span class="n">unet3d_forward_cpu</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">,</span> <span class="n">num_threads</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">num_threads</span><span class="p">)</span>
-                <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">x_test</span>
-            <span class="p">]</span>
-        <span class="p">)</span>
 
 <div class="viewcode-block" id="Synb0.predict">
 <a class="viewcode-back" href="../../../reference/dipy.nn.html#dipy.nn.synb0.Synb0.predict">[docs]</a>
@@ -1171,9 +1123,9 @@ document.write(`
         <span class="k">if</span> <span class="n">average</span><span class="p">:</span>
             <span class="n">mean_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
 
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">average</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">average</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">network</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">fetch_default_weights</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-        <span class="n">loaded</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">)</span>
+        <span class="n">loaded</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">network</span>
 
         <span class="k">for</span> <span class="n">model_idx</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">N_FOLDS</span> <span class="k">if</span> <span class="n">average</span> <span class="k">else</span> <span class="mi">1</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">average</span><span class="p">:</span>
@@ -1181,7 +1133,11 @@ document.write(`
 
             <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">batch_size</span><span class="p">):</span>
                 <span class="n">stop</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">start</span> <span class="o">+</span> <span class="n">batch_size</span><span class="p">,</span> <span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-                <span class="n">prediction</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">stop</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predict</span><span class="p">(</span><span class="n">input_data</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">stop</span><span class="p">])</span>
+                <span class="n">prediction</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">stop</span><span class="p">]</span> <span class="o">=</span> <span class="n">run_unet3d</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">network</span><span class="p">,</span>
+                    <span class="n">input_data</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">stop</span><span class="p">],</span>
+                    <span class="n">num_threads</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">num_threads</span><span class="p">,</span>
+                <span class="p">)</span>
 
             <span class="n">unpadded</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="n">_SYNB0_FROM_NETWORK</span><span class="p">)[</span><span class="n">_SYNB0_UNPAD</span><span class="p">]</span>
             <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
@@ -1191,7 +1147,7 @@ document.write(`
                 <span class="n">mean_pred</span> <span class="o">+=</span> <span class="n">unpadded</span>
 
         <span class="k">if</span> <span class="n">average</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span> <span class="o">=</span> <span class="n">loaded</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">network</span> <span class="o">=</span> <span class="n">loaded</span>
         <span class="n">prediction</span> <span class="o">=</span> <span class="n">mean_pred</span> <span class="o">/</span> <span class="n">N_FOLDS</span> <span class="k">if</span> <span class="n">average</span> <span class="k">else</span> <span class="n">unpadded</span>
 
         <span class="k">if</span> <span class="n">dim</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
