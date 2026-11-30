@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.combined_workflow &#8212; dipy 1.13.0.dev0+git20261130.64f7bef documentation</title>
+    <title>dipy.workflows.combined_workflow &#8212; dipy 1.13.0.dev0+git20261130.dace434 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=df8b7809"></script>
+    <script src="../../../_static/documentation_options.js?v=524c7c5d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -919,8 +919,6 @@ document.write(`
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">secrets</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">socket</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
@@ -931,6 +929,10 @@ document.write(`
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">fetch_30_bundle_atlas_hcp842</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">MAX_FILES</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.environment</span><span class="w"> </span><span class="kn">import</span> <span class="n">missing_viz_requirements</span><span class="p">,</span> <span class="n">open_in_skyline</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.ipc</span><span class="w"> </span><span class="kn">import</span> <span class="n">exclusive_address_use</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.registration</span><span class="w"> </span><span class="kn">import</span> <span class="n">ensure_app_registered</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.bids</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">BIDS_ENTITY_ORDER</span><span class="p">,</span>
     <span class="n">build_entity_name</span><span class="p">,</span>
@@ -947,7 +949,7 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_nifti</span><span class="p">,</span> <span class="n">load_nifti_data</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">file_handler</span><span class="p">,</span> <span class="n">logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows</span><span class="w"> </span><span class="kn">import</span> <span class="n">interactive</span><span class="p">,</span> <span class="n">report</span><span class="p">,</span> <span class="n">skyline_app</span><span class="p">,</span> <span class="n">templates</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows</span><span class="w"> </span><span class="kn">import</span> <span class="n">interactive</span><span class="p">,</span> <span class="n">report</span><span class="p">,</span> <span class="n">templates</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.cli</span><span class="w"> </span><span class="kn">import</span> <span class="n">cli_flows</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.multi_io</span><span class="w"> </span><span class="kn">import</span> <span class="n">_resolve_path_or_pattern</span><span class="p">,</span> <span class="n">connect_output_paths</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.qc</span><span class="w"> </span><span class="kn">import</span> <span class="n">qc_result</span><span class="p">,</span> <span class="n">run_stage_qc</span>
@@ -3900,20 +3902,24 @@ document.write(`
 <span class="c1"># =============================================================================</span>
 <span class="c1"># AutoFlow Workflow</span>
 <span class="c1"># =============================================================================</span>
-<span class="n">_DETACHED_PROCESS</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="p">{</span><span class="s2">"creationflags"</span><span class="p">:</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CREATE_NEW_PROCESS_GROUP</span><span class="p">}</span>
-    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"nt"</span>
-    <span class="k">else</span> <span class="p">{</span><span class="s2">"start_new_session"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
-<span class="p">)</span>
+<span class="n">_MAX_REQUEST_BYTES</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="mi">20</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_ReportHandler</span><span class="p">(</span><span class="n">http</span><span class="o">.</span><span class="n">server</span><span class="o">.</span><span class="n">SimpleHTTPRequestHandler</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Serve a report and launch Skyline on the files it lists.</span>
 
-<span class="sd">    HTML pages are served with a ``&lt;meta name="dipy-qc-token"&gt;`` tag holding</span>
-<span class="sd">    the server token, which their buttons send back with the file to open in</span>
-<span class="sd">    a ``POST /qc-open`` request. A launch requires that token, so that no</span>
-<span class="sd">    other web page can trigger one. The request names the file by its</span>
+<span class="sd">    The pages of a pipeline report, and the page the server was started for,</span>
+<span class="sd">    are served with a ``&lt;meta name="dipy-qc-token"&gt;`` tag holding the server</span>
+<span class="sd">    token, which their buttons send back with the files to open in a</span>
+<span class="sd">    ``POST /qc-open`` request. A launch requires that token and an ``Origin``</span>
+<span class="sd">    that is this server, so that no other web page can trigger one. Every</span>
+<span class="sd">    other response is sent with ``Content-Security-Policy: sandbox</span>
+<span class="sd">    allow-scripts`` and ``X-Content-Type-Options: nosniff``, so that an HTML</span>
+<span class="sd">    or SVG file planted in the served folder runs without the origin of the</span>
+<span class="sd">    report and cannot read the token from its pages; the pages with the token</span>
+<span class="sd">    cannot be framed. Whoever can write to the folder, or to its ``reports``</span>
+<span class="sd">    folders, can still make a page that gets the token.</span>
+<span class="sd">    The request names the files by their</span>
 <span class="sd">    :func:`~dipy.workflows.report.skyline_key`, and only files Skyline can</span>
 <span class="sd">    display under the served directory are known. The response body is the</span>
 <span class="sd">    message the page shows when the launch fails. Anything else is served</span>
@@ -3927,33 +3933,93 @@ document.write(`
 <span class="sd">        Secret a launch request must carry. Without it, every launch request</span>
 <span class="sd">        is refused.</span>
 <span class="sd">    launcher : list of str, optional</span>
-<span class="sd">        Command prefix that opens a file in Skyline; the file path is appended.</span>
+<span class="sd">        Command prefix that opens files in Skyline; the file paths are appended.</span>
 <span class="sd">        When None, the serving interpreter is used and a launch is refused with</span>
 <span class="sd">        a 404 when its viewer packages are missing. A custom launcher may run</span>
 <span class="sd">        another environment, so it is not checked.</span>
+<span class="sd">    entry : str or Path, optional</span>
+<span class="sd">        Page the server was started for, which is served with the token like</span>
+<span class="sd">        the pages of a pipeline report. Without it, only those pages are.</span>
 <span class="sd">    **kwargs</span>
 <span class="sd">        Keyword arguments of :class:`http.server.SimpleHTTPRequestHandler`.</span>
 <span class="sd">    """</span>
 
     <span class="n">timeout</span> <span class="o">=</span> <span class="mi">10</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">token</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">launcher</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">token</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">launcher</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">entry</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
         <span class="c1"># The base class handles the request from its constructor.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">token</span> <span class="o">=</span> <span class="n">token</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">launcher</span> <span class="o">=</span> <span class="n">launcher</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">entry</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Path</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_sends_token</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_carries_token</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">page</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Tell whether a page is served with the token.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        page : str</span>
+<span class="sd">            File of an HTML page under the served directory.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bool</span>
+<span class="sd">            True for the page the server was started for and for the pages a</span>
+<span class="sd">            pipeline report writes under ``reports/``. Any other HTML file, for</span>
+<span class="sd">            instance one planted in the folder, is served without the token.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">page</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s2">".html"</span><span class="p">,</span> <span class="s2">".htm"</span><span class="p">)):</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">page</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">page</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">page</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">entry</span> <span class="ow">or</span> <span class="n">report</span><span class="o">.</span><span class="n">is_report_page</span><span class="p">(</span>
+            <span class="n">root</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">directory</span><span class="p">,</span> <span class="n">page</span><span class="o">=</span><span class="n">page</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_host_is_local</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Refuse the request, and return False, unless it was sent to this server.</span>
 
 <span class="sd">        A web page whose DNS name was rebound to this machine sends its own</span>
 <span class="sd">        name in ``Host``; answering it would let that page read the report.</span>
+<span class="sd">        Any port is accepted, so that a forwarded port still works.</span>
 <span class="sd">        """</span>
-        <span class="n">port</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">server</span><span class="o">.</span><span class="n">server_address</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Host"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"127.0.0.1:</span><span class="si">{</span><span class="n">port</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"localhost:</span><span class="si">{</span><span class="n">port</span><span class="si">}</span><span class="s2">"</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">hostname</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlsplit</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"//</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'Host'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">hostname</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="n">hostname</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">hostname</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"127.0.0.1"</span><span class="p">,</span> <span class="s2">"localhost"</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">True</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">send_error</span><span class="p">(</span><span class="mi">403</span><span class="p">,</span> <span class="s2">"This request does not come from a page of this report."</span><span class="p">)</span>
         <span class="k">return</span> <span class="kc">False</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_origin_is_local</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Refuse the request, and return False, if a foreign page sent it.</span>
+
+<span class="sd">        Browsers name the page that sends a ``POST`` in ``Origin``, which has</span>
+<span class="sd">        to be the address the request went to; a page in a sandbox sends</span>
+<span class="sd">        ``null``. A request without it does not come from a page and still</span>
+<span class="sd">        has to carry the token.</span>
+<span class="sd">        """</span>
+        <span class="n">origin</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Origin"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">origin</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">origin</span> <span class="o">==</span> <span class="sa">f</span><span class="s2">"http://</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'Host'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">send_error</span><span class="p">(</span><span class="mi">403</span><span class="p">,</span> <span class="s2">"This request does not come from a page of this report."</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">end_headers</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Finish the headers, restricting every response.</span>
+
+<span class="sd">        A response that carries no token is sandboxed; one that does cannot be</span>
+<span class="sd">        framed by another page.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">send_header</span><span class="p">(</span><span class="s2">"X-Content-Type-Options"</span><span class="p">,</span> <span class="s2">"nosniff"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sends_token</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">send_header</span><span class="p">(</span><span class="s2">"Content-Security-Policy"</span><span class="p">,</span> <span class="s2">"frame-ancestors 'none'"</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">send_header</span><span class="p">(</span><span class="s2">"Content-Security-Policy"</span><span class="p">,</span> <span class="s2">"sandbox allow-scripts"</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">end_headers</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">do_HEAD</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_host_is_local</span><span class="p">():</span>
@@ -3969,36 +4035,46 @@ document.write(`
         <span class="n">page</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">translate_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">page</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"?"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"/"</span><span class="p">):</span>
             <span class="n">page</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="s2">"index.html"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">token</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">page</span><span class="p">)</span> <span class="ow">and</span> <span class="n">page</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s2">".html"</span><span class="p">,</span> <span class="s2">".htm"</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">token</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">page</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_carries_token</span><span class="p">(</span><span class="n">page</span><span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_send_page</span><span class="p">(</span><span class="n">page</span><span class="o">=</span><span class="n">page</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">do_GET</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">do_POST</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_host_is_local</span><span class="p">():</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_host_is_local</span><span class="p">()</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_origin_is_local</span><span class="p">()):</span>
             <span class="k">return</span>
         <span class="k">if</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlparse</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">path</span> <span class="o">!=</span> <span class="s2">"/qc-open"</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_reply</span><span class="p">(</span><span class="mi">404</span><span class="p">,</span> <span class="s2">"Not found."</span><span class="p">)</span>
             <span class="k">return</span>
 
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">length</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Content-Length"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">),</span> <span class="mi">65536</span><span class="p">))</span>
+            <span class="n">length</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span>
+                <span class="mi">0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Content-Length"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">),</span> <span class="n">_MAX_REQUEST_BYTES</span><span class="p">)</span>
+            <span class="p">)</span>
         <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
             <span class="n">length</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="n">fields</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">parse_qs</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">rfile</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">length</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="n">token</span> <span class="o">=</span> <span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"token"</span><span class="p">,</span> <span class="p">[</span><span class="s2">""</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
-        <span class="n">target</span> <span class="o">=</span> <span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">,</span> <span class="p">[</span><span class="s2">""</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">targets</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">,</span> <span class="p">[])))</span>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">token</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">hmac</span><span class="o">.</span><span class="n">compare_digest</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">token</span><span class="o">.</span><span class="n">encode</span><span class="p">()):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_reply</span><span class="p">(</span><span class="mi">403</span><span class="p">,</span> <span class="s2">"This request does not come from a page of this report."</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">targets</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reply</span><span class="p">(</span><span class="mi">400</span><span class="p">,</span> <span class="s2">"No file to open."</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">targets</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_FILES</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reply</span><span class="p">(</span><span class="mi">400</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"At most </span><span class="si">{</span><span class="n">MAX_FILES</span><span class="si">}</span><span class="s2"> files can be opened at once."</span><span class="p">)</span>
+            <span class="k">return</span>
+
         <span class="c1"># A lookup, so that no file path is ever built from the request.</span>
-        <span class="k">elif</span> <span class="p">(</span><span class="n">path</span> <span class="o">:=</span> <span class="n">report</span><span class="o">.</span><span class="n">skyline_files</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">directory</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">target</span><span class="p">))</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_reply</span><span class="p">(</span><span class="mi">403</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">' is not a file served by this report."</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">launcher</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
-            <span class="n">missing</span> <span class="o">:=</span> <span class="n">skyline_app</span><span class="o">.</span><span class="n">missing_viz_requirements</span><span class="p">()</span>
-        <span class="p">):</span>
+        <span class="n">served</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">skyline_files</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">directory</span><span class="p">)</span>
+        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">target</span> <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">targets</span> <span class="k">if</span> <span class="n">target</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">served</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">unknown</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reply</span><span class="p">(</span><span class="mi">403</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">unknown</span><span class="si">}</span><span class="s2">' is not a file served by this report."</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">launcher</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">missing</span> <span class="o">:=</span> <span class="n">missing_viz_requirements</span><span class="p">()):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_reply</span><span class="p">(</span>
                 <span class="mi">404</span><span class="p">,</span>
                 <span class="s2">"Skyline needs packages that are not installed: "</span>
@@ -4006,9 +4082,12 @@ document.write(`
                 <span class="s2">"environment serving this report."</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">launcher</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">launcher</span> <span class="ow">or</span> <span class="n">skyline_app</span><span class="o">.</span><span class="n">launcher_command</span><span class="p">()</span>
-            <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">([</span><span class="o">*</span><span class="n">launcher</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">)],</span> <span class="o">**</span><span class="n">_DETACHED_PROCESS</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_reply</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Skyline launched on </span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+            <span class="n">paths</span> <span class="o">=</span> <span class="p">[</span><span class="n">served</span><span class="p">[</span><span class="n">target</span><span class="p">]</span> <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">targets</span><span class="p">]</span>
+            <span class="n">open_in_skyline</span><span class="p">(</span><span class="n">paths</span><span class="p">,</span> <span class="n">launcher</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">launcher</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">paths</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_reply</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Skyline launched on </span><span class="si">{</span><span class="n">paths</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_reply</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Skyline launched on </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">paths</span><span class="p">)</span><span class="si">}</span><span class="s2"> files."</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_send_page</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">page</span><span class="p">):</span>
         <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
@@ -4023,6 +4102,7 @@ document.write(`
         <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
             <span class="n">body</span> <span class="o">=</span> <span class="n">meta</span> <span class="o">+</span> <span class="n">body</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_sends_token</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">send_response</span><span class="p">(</span><span class="mi">200</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">send_header</span><span class="p">(</span><span class="s2">"Content-Type"</span><span class="p">,</span> <span class="s2">"text/html; charset=utf-8"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">send_header</span><span class="p">(</span><span class="s2">"Content-Length"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">body</span><span class="p">)))</span>
@@ -4054,8 +4134,7 @@ document.write(`
 
     <span class="k">def</span><span class="w"> </span><span class="nf">server_bind</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Bind the socket, exclusively on Windows."""</span>
-        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">socket</span><span class="p">,</span> <span class="s2">"SO_EXCLUSIVEADDRUSE"</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">socket</span><span class="o">.</span><span class="n">setsockopt</span><span class="p">(</span><span class="n">socket</span><span class="o">.</span><span class="n">SOL_SOCKET</span><span class="p">,</span> <span class="n">socket</span><span class="o">.</span><span class="n">SO_EXCLUSIVEADDRUSE</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">exclusive_address_use</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">socket</span><span class="p">)</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">server_bind</span><span class="p">()</span>
 
 
@@ -4077,7 +4156,10 @@ document.write(`
     <span class="n">report_name</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">report_path</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">root</span><span class="p">))</span>
 
     <span class="n">handler</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span>
-        <span class="n">_ReportHandler</span><span class="p">,</span> <span class="n">directory</span><span class="o">=</span><span class="n">report_dir</span><span class="p">,</span> <span class="n">token</span><span class="o">=</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_urlsafe</span><span class="p">(</span><span class="mi">32</span><span class="p">)</span>
+        <span class="n">_ReportHandler</span><span class="p">,</span>
+        <span class="n">directory</span><span class="o">=</span><span class="n">report_dir</span><span class="p">,</span>
+        <span class="n">token</span><span class="o">=</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_urlsafe</span><span class="p">(</span><span class="mi">32</span><span class="p">),</span>
+        <span class="n">entry</span><span class="o">=</span><span class="n">report_path</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">host</span> <span class="o">=</span> <span class="s2">"127.0.0.1"</span>
     <span class="n">port</span> <span class="o">=</span> <span class="mi">8000</span>
@@ -4267,7 +4349,7 @@ document.write(`
         <span class="n">inputs</span> <span class="o">=</span> <span class="n">_classify_inputs</span><span class="p">(</span><span class="n">input_files</span><span class="o">=</span><span class="n">input_files</span><span class="p">,</span> <span class="n">bids_mode</span><span class="o">=</span><span class="n">bids</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">register_skyline</span><span class="p">:</span>
-            <span class="n">skyline_app</span><span class="o">.</span><span class="n">ensure_app_registered</span><span class="p">()</span>
+            <span class="n">ensure_app_registered</span><span class="p">()</span>
 
         <span class="k">if</span> <span class="n">inputs</span><span class="p">[</span><span class="s2">"report"</span><span class="p">]:</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>

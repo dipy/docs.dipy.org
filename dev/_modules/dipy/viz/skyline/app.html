@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.viz.skyline.app &#8212; dipy 1.13.0.dev0+git20261130.64f7bef documentation</title>
+    <title>dipy.viz.skyline.app &#8212; dipy 1.13.0.dev0+git20261130.dace434 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../../_static/documentation_options.js?v=df8b7809"></script>
+    <script src="../../../../_static/documentation_options.js?v=524c7c5d"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -894,6 +894,8 @@ document.write(`
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.dialogs</span><span class="w"> </span><span class="kn">import</span> <span class="n">window_title</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.ipc</span><span class="w"> </span><span class="kn">import</span> <span class="n">WindowServer</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">split_filename_extension</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
@@ -916,12 +918,15 @@ document.write(`
     <span class="kn">from</span><span class="w"> </span><span class="nn">fury.actor</span><span class="w"> </span><span class="kn">import</span> <span class="n">Actor</span><span class="p">,</span> <span class="n">show_slices</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">fury.colormap</span><span class="w"> </span><span class="kn">import</span> <span class="n">distinguishable_colormap</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">fury.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_image_as_wgpu_texture_view</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">fury.lib</span><span class="w"> </span><span class="kn">import</span> <span class="n">loop</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">fury.window</span><span class="w"> </span><span class="kn">import</span> <span class="n">update_camera</span>
 
     <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.viz.skyline.render.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image3D</span><span class="p">,</span> <span class="n">create_image_visualization</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.viz.skyline.render.peak</span><span class="w"> </span><span class="kn">import</span> <span class="n">Peak3D</span><span class="p">,</span> <span class="n">create_peak_visualization</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.viz.skyline.render.renderer</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
         <span class="n">create_window</span><span class="p">,</span>
+        <span class="n">focus_window</span><span class="p">,</span>
+        <span class="n">is_window_focused</span><span class="p">,</span>
         <span class="n">slice_slider_bounds</span><span class="p">,</span>
         <span class="n">slice_slider_values_from_state</span><span class="p">,</span>
         <span class="n">slice_state_from_slider_values</span><span class="p">,</span>
@@ -935,6 +940,8 @@ document.write(`
         <span class="n">create_streamline_visualization</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.viz.skyline.render.surface</span><span class="w"> </span><span class="kn">import</span> <span class="n">Surface</span><span class="p">,</span> <span class="n">create_surface_visualization</span>
+
+<span class="n">_WINDOW_POLL_SECONDS</span> <span class="o">=</span> <span class="mf">0.25</span>
 
 
 <div class="viewcode-block" id="Skyline">
@@ -1204,9 +1211,14 @@ document.write(`
         <span class="bp">self</span><span class="o">.</span><span class="n">_cluster_length_thr</span> <span class="o">=</span> <span class="n">cluster_length_thr</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_buan_pvals</span> <span class="o">=</span> <span class="n">buan_pvals</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_sh_basis</span> <span class="o">=</span> <span class="n">sh_basis</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_window_server</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_shown_files</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">previous_fury_offscreen</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"FURY_OFFSCREEN"</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_visualizer_type</span> <span class="o">!=</span> <span class="s2">"stealth"</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_visualizer_type</span> <span class="o">==</span> <span class="s2">"standalone"</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_window_server</span> <span class="o">=</span> <span class="n">WindowServer</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">window</span> <span class="o">=</span> <span class="n">create_window</span><span class="p">(</span>
                     <span class="n">visualizer_type</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_visualizer_type</span><span class="p">,</span>
                     <span class="n">size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">,</span>
@@ -1285,6 +1297,8 @@ document.write(`
                     <span class="n">slice_visibility_callback</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_set_global_slice_visibility</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">_imgui</span><span class="o">.</span><span class="n">set_gui</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">draw_ui</span><span class="p">)</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_visualizer_type</span> <span class="o">==</span> <span class="s2">"standalone"</span><span class="p">:</span>
+                    <span class="n">loop</span><span class="o">.</span><span class="n">call_later</span><span class="p">(</span><span class="n">_WINDOW_POLL_SECONDS</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_poll_window_server</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">UI_window</span> <span class="o">=</span> <span class="kc">None</span>
 
@@ -1321,6 +1335,14 @@ document.write(`
             <span class="bp">self</span><span class="o">.</span><span class="n">_direct_load</span> <span class="o">=</span> <span class="kc">False</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
         <span class="k">finally</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_window_server</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_window_server</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_window_server</span><span class="o">.</span><span class="n">receive</span><span class="p">())</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                    <span class="s2">"Skyline closed before opening: "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
             <span class="k">if</span> <span class="n">previous_fury_offscreen</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"FURY_OFFSCREEN"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
@@ -1426,6 +1448,47 @@ document.write(`
             <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">screens</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_tractogram_help</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_tractogram_help</span> <span class="o">=</span> <span class="kc">False</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_poll_window_server</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Keep a standalone window up to date and receive files from launches.</span>
+
+<span class="sd">        Runs on the render loop every ``_WINDOW_POLL_SECONDS`` and reschedules</span>
+<span class="sd">        itself. When the displayed files change, the window title follows.</span>
+<span class="sd">        While the window has the focus it counts as the one used last, which</span>
+<span class="sd">        is where launches open their files. Files that arrive are queued and</span>
+<span class="sd">        the window comes to the front. Once the window is closed it stops the</span>
+<span class="sd">        server, so that later requests fail and the launcher opens a new</span>
+<span class="sd">        window instead. Without a server, only the title is kept up to date.</span>
+<span class="sd">        """</span>
+        <span class="n">server</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_window_server</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">get_closed</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">server</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">server</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="n">server</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">is_window_focused</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="p">):</span>
+                <span class="n">server</span><span class="o">.</span><span class="n">touch</span><span class="p">()</span>
+            <span class="n">paths</span> <span class="o">=</span> <span class="n">server</span><span class="o">.</span><span class="n">receive</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">paths</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+                    <span class="n">path</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">paths</span> <span class="k">if</span> <span class="n">path</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span>
+                <span class="p">)</span>
+                <span class="n">focus_window</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="p">)</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">visualization</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">visualization</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">visualizations</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">names</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_shown_files</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_shown_files</span> <span class="o">=</span> <span class="n">names</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="n">window_title</span><span class="p">(</span><span class="n">names</span><span class="p">))</span>
+        <span class="n">loop</span><span class="o">.</span><span class="n">call_later</span><span class="p">(</span><span class="n">_WINDOW_POLL_SECONDS</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_poll_window_server</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_open_pending_files</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Load the files received from other launches once loading is idle.</span>
+
+<span class="sd">        A batch in progress owns the loading counters, so the received files</span>
+<span class="sd">        wait until it finishes.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loading_total</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">paths</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span><span class="p">,</span> <span class="p">[]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_append_visualization</span><span class="p">(</span><span class="n">filenames</span><span class="o">=</span><span class="n">paths</span><span class="p">)</span>
+
 <div class="viewcode-block" id="Skyline.draw_ui">
 <a class="viewcode-back" href="../../../../reference/dipy.viz.html#dipy.viz.skyline.app.Skyline.draw_ui">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">draw_ui</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -1437,12 +1500,14 @@ document.write(`
 <span class="sd">        pending background color change and refreshing if required.</span>
 <span class="sd">        """</span>
         <span class="n">process_async_callbacks</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_open_pending_files</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_is_drawing_ui</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">visualizations</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loading_total</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">UI_window</span><span class="o">.</span><span class="n">request_file_dialog</span> <span class="o">=</span> <span class="kc">True</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">UI_window</span><span class="o">.</span><span class="n">request_file_dialog</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">UI_window</span><span class="o">.</span><span class="n">request_file_dialog</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">visualizations</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
+                <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loading_total</span> <span class="o">==</span> <span class="mi">0</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span>
+            <span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">UI_window</span><span class="o">.</span><span class="n">render</span><span class="p">()</span>
         <span class="k">finally</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_is_drawing_ui</span> <span class="o">=</span> <span class="kc">False</span>

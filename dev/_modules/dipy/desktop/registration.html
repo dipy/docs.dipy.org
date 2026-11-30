@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.skyline_app &#8212; dipy 1.13.0.dev0+git20261130.64f7bef documentation</title>
+    <title>dipy.desktop.registration &#8212; dipy 1.13.0.dev0+git20261130.dace434 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=df8b7809"></script>
+    <script src="../../../_static/documentation_options.js?v=524c7c5d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -56,7 +56,7 @@
                 gtag('js', new Date());
                 gtag('config', 'G-D610GKJZRC');
             </script>
-    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/dipy/workflows/skyline_app';</script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/dipy/desktop/registration';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.15.4';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://docs.dipy.org/dev/_static/version_switcher.json';
@@ -865,7 +865,7 @@ document.write(`
     
     <li class="breadcrumb-item"><a href="../../dipy.html" class="nav-link">dipy</a></li>
     
-    <li class="breadcrumb-item active" aria-current="page">dipy.workflo...</li>
+    <li class="breadcrumb-item active" aria-current="page">dipy.desktop...</li>
   </ul>
 </nav>
 </div>
@@ -882,31 +882,14 @@ document.write(`
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <h1>Source code for dipy.workflows.skyline_app</h1><div class="highlight"><pre>
-<span></span><span class="sd">"""Skyline as a desktop application.</span>
-
-<span class="sd">This module opens files in Skyline from ``dipy-skyline://`` links, the</span>
-<span class="sd">application icon or "Open with", and registers that application with the</span>
-<span class="sd">operating system. A link asks for confirmation, naming the file, before</span>
-<span class="sd">Skyline opens it. Links to network paths (UNC paths, ``file:`` URLs with a</span>
-<span class="sd">remote host) and to files of other formats are refused. The remaining exposure</span>
-<span class="sd">is the file readers (NIfTI, TRK, VTK, ...) parsing a local file that someone</span>
-<span class="sd">else placed on the disk, for instance in Downloads; the confirmation dialog,</span>
-<span class="sd">which names the file and defaults to cancel, guards against it.</span>
-
-<span class="sd">This module must stay light: it never imports numpy, nibabel, FURY or the</span>
-<span class="sd">report modules, so that it can run, and explain itself, before the viewer</span>
-<span class="sd">packages are installed.</span>
-<span class="sd">"""</span>
+  <h1>Source code for dipy.desktop.registration</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Registration of Skyline as an application of the operating system."""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">ctypes</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">glob</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">html</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">importlib</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">importlib.metadata</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">importlib.util</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span><span class="p">,</span> <span class="n">PureWindowsPath</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">plistlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
@@ -914,74 +897,27 @@ document.write(`
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">urllib.parse</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">urllib.request</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">packaging.requirements</span><span class="w"> </span><span class="kn">import</span> <span class="n">Requirement</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">packaging.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">canonicalize_name</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy</span><span class="w"> </span><span class="kn">import</span> <span class="n">__version__</span> <span class="k">as</span> <span class="n">dipy_version</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.assets</span><span class="w"> </span><span class="kn">import</span> <span class="n">asset_home</span><span class="p">,</span> <span class="n">fetch_asset</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">CustomHandler</span><span class="p">,</span> <span class="n">file_handler</span><span class="p">,</span> <span class="n">logger</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows</span><span class="w"> </span><span class="kn">import</span> <span class="n">cli</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.constants</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">APP_NAME</span><span class="p">,</span>
+    <span class="n">ASSET_APP</span><span class="p">,</span>
+    <span class="n">LAUNCH_BOOTSTRAP</span><span class="p">,</span>
+    <span class="n">PYTHON_SAFE_PATH</span><span class="p">,</span>
+    <span class="n">SKYLINE_FORMATS</span><span class="p">,</span>
+    <span class="n">SKYLINE_URL_SCHEME</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.dialogs</span><span class="w"> </span><span class="kn">import</span> <span class="n">applescript_string</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.environment</span><span class="w"> </span><span class="kn">import</span> <span class="n">missing_viz_requirements</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.assets</span><span class="w"> </span><span class="kn">import</span> <span class="n">fetch_asset</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
 
 <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"win32"</span><span class="p">:</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">winreg</span>
 
-<span class="n">APP_NAME</span> <span class="o">=</span> <span class="s2">"DIPY SKYLINE"</span>
-<span class="n">SKYLINE_URL_SCHEME</span> <span class="o">=</span> <span class="s2">"dipy-skyline"</span>
-<span class="n">ASSET_APP</span> <span class="o">=</span> <span class="s2">"dipy-skyline"</span>
-<span class="n">SKYLINE_HOME</span> <span class="o">=</span> <span class="n">asset_home</span><span class="p">(</span><span class="n">ASSET_APP</span><span class="p">)</span>
-<span class="n">APP_LOG_FILE</span> <span class="o">=</span> <span class="n">SKYLINE_HOME</span> <span class="o">/</span> <span class="s2">"skyline_app.log"</span>
 <span class="n">SKYLINE_APP_ICONS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"win32"</span><span class="p">:</span> <span class="s2">"icons/skyline.ico"</span><span class="p">,</span> <span class="s2">"darwin"</span><span class="p">:</span> <span class="s2">"icons/skyline.icns"</span><span class="p">}</span>
 <span class="n">SKYLINE_APP_ICON_DEFAULT</span> <span class="o">=</span> <span class="s2">"icons/skyline.png"</span>
-
 <span class="n">FILE_PROGID</span> <span class="o">=</span> <span class="s2">"DIPY.Skyline.File"</span>
 <span class="n">BUNDLE_ID</span> <span class="o">=</span> <span class="s2">"org.dipy.skyline"</span>
-<span class="n">MODULE_NAME</span> <span class="o">=</span> <span class="s2">"dipy.workflows.skyline_app"</span>
-<span class="n">SKYLINE_PACKAGES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"fury"</span><span class="p">,</span> <span class="s2">"imgui_bundle"</span><span class="p">)</span>
-<span class="n">_SKYLINE_PACKAGE_NAMES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">canonicalize_name</span><span class="p">,</span> <span class="n">SKYLINE_PACKAGES</span><span class="p">))</span>
-
-<span class="c1"># Launched from a menu, a link or a report, nothing activated the environment:</span>
-<span class="c1"># its folders are missing from PATH, and an editable install cannot find the</span>
-<span class="c1"># ``ninja`` it needs to import DIPY. The code holds no double quote or percent</span>
-<span class="c1"># sign, so it survives the registry, shortcut and desktop entry quoting.</span>
-<span class="n">LAUNCH_BOOTSTRAP</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">"import os,sys,runpy;"</span>
-    <span class="s2">"d=os.path.dirname(sys.executable);"</span>
-    <span class="s2">"os.environ['PATH']=os.pathsep.join([d,os.path.join(d,'Scripts'),"</span>
-    <span class="s2">"os.path.join(d,'Library','bin'),os.environ.get('PATH','')]);"</span>
-    <span class="sa">f</span><span class="s2">"runpy.run_module('</span><span class="si">{</span><span class="n">MODULE_NAME</span><span class="si">}</span><span class="s2">',run_name='__main__')"</span>
-<span class="p">)</span>
-
-<span class="c1"># Python puts the current folder first on ``sys.path`` when it runs ``-c``, and</span>
-<span class="c1"># the folder of a file opened from the file manager may hold a ``runpy.py`` or</span>
-<span class="c1"># a ``dipy`` package that someone else planted: ``-P`` keeps it off the path.</span>
-<span class="n">PYTHON_SAFE_PATH</span> <span class="o">=</span> <span class="s2">"-P"</span>
-<span class="n">_CONFIRM_LOCK</span> <span class="o">=</span> <span class="n">SKYLINE_HOME</span> <span class="o">/</span> <span class="s2">"confirm.lock"</span>
-<span class="n">_CONFIRM_LOCK_SECONDS</span> <span class="o">=</span> <span class="mi">120</span>
-
-<span class="c1"># Formats the Skyline viewer can load; anything else opens in the browser.</span>
-<span class="n">SKYLINE_FORMATS</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">".nii"</span><span class="p">,</span>
-    <span class="s2">".nii.gz"</span><span class="p">,</span>
-    <span class="s2">".trx"</span><span class="p">,</span>
-    <span class="s2">".trk"</span><span class="p">,</span>
-    <span class="s2">".tck"</span><span class="p">,</span>
-    <span class="s2">".pam5"</span><span class="p">,</span>
-    <span class="s2">".vtk"</span><span class="p">,</span>
-    <span class="s2">".vtp"</span><span class="p">,</span>
-    <span class="s2">".fib"</span><span class="p">,</span>
-    <span class="s2">".dpy"</span><span class="p">,</span>
-    <span class="s2">".nrrd"</span><span class="p">,</span>
-    <span class="s2">".mgh"</span><span class="p">,</span>
-    <span class="s2">".mgz"</span><span class="p">,</span>
-    <span class="s2">".gii"</span><span class="p">,</span>
-    <span class="s2">".gii.gz"</span><span class="p">,</span>
-    <span class="s2">".pial"</span><span class="p">,</span>
-<span class="p">)</span>
-
 <span class="n">_WINDOWS_CLASSES</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"Software\Classes"</span>
 <span class="n">_WINDOWS_SCHEME_KEY</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_WINDOWS_CLASSES</span><span class="si">}</span><span class="s2">\</span><span class="si">{</span><span class="n">SKYLINE_URL_SCHEME</span><span class="si">}</span><span class="s2">"</span>
 <span class="n">_WINDOWS_PROGID_KEY</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_WINDOWS_CLASSES</span><span class="si">}</span><span class="s2">\</span><span class="si">{</span><span class="n">FILE_PROGID</span><span class="si">}</span><span class="s2">"</span>
@@ -1001,462 +937,15 @@ document.write(`
 <span class="n">_SHORTCUT_DESCRIPTION_SCRIPT</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"(New-Object -ComObject WScript.Shell).CreateShortcut($env:DIPY_LNK).Description"</span>
 <span class="p">)</span>
-
 <span class="n">_LSREGISTER</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"/System/Library/Frameworks/CoreServices.framework/Frameworks/"</span>
     <span class="s2">"LaunchServices.framework/Support/lsregister"</span>
 <span class="p">)</span>
-
-<span class="n">_LINUX_DIALOGS</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="p">(</span><span class="s2">"zenity"</span><span class="p">,</span> <span class="p">(</span><span class="s2">"--error"</span><span class="p">,</span> <span class="s2">"--no-markup"</span><span class="p">,</span> <span class="s2">"--title"</span><span class="p">,</span> <span class="n">APP_NAME</span><span class="p">,</span> <span class="s2">"--text"</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s2">"kdialog"</span><span class="p">,</span> <span class="p">(</span><span class="s2">"--title"</span><span class="p">,</span> <span class="n">APP_NAME</span><span class="p">,</span> <span class="s2">"--error"</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s2">"notify-send"</span><span class="p">,</span> <span class="p">(</span><span class="n">APP_NAME</span><span class="p">,)),</span>
-<span class="p">)</span>
-
-<span class="n">_LINUX_CONFIRM_DIALOGS</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="p">(</span>
-        <span class="s2">"zenity"</span><span class="p">,</span>
-        <span class="p">(</span>
-            <span class="s2">"--question"</span><span class="p">,</span>
-            <span class="s2">"--no-markup"</span><span class="p">,</span>
-            <span class="s2">"--default-cancel"</span><span class="p">,</span>
-            <span class="s2">"--title"</span><span class="p">,</span>
-            <span class="n">APP_NAME</span><span class="p">,</span>
-            <span class="s2">"--text"</span><span class="p">,</span>
-        <span class="p">),</span>
-    <span class="p">),</span>
-    <span class="p">(</span><span class="s2">"kdialog"</span><span class="p">,</span> <span class="p">(</span><span class="s2">"--title"</span><span class="p">,</span> <span class="n">APP_NAME</span><span class="p">,</span> <span class="s2">"--yesno"</span><span class="p">)),</span>
-<span class="p">)</span>
 <span class="n">_LINUX_ICON_NAME</span> <span class="o">=</span> <span class="s2">"dipy-skyline"</span>
 <span class="n">_LINUX_ENTRY_MARKER</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"X-DIPY-Bundle-Identifier=</span><span class="si">{</span><span class="n">BUNDLE_ID</span><span class="si">}</span><span class="s2">"</span>
 
-
-<div class="viewcode-block" id="skyline_argument">
-<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.skyline_app.skyline_argument">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">skyline_argument</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Command-line argument that makes Skyline load exactly ``path``.</span>
-
-<span class="sd">    Skyline expands its input files as glob patterns, so the characters</span>
-<span class="sd">    ``*``, ``?`` and ``[`` of a real file name are escaped.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    path : str</span>
-<span class="sd">        File to display.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    str</span>
-<span class="sd">        Glob-escaped path.</span>
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">glob</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span></div>
-
-
-
-<div class="viewcode-block" id="skyline_url">
-<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.skyline_app.skyline_url">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">skyline_url</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Link that makes the registered Skyline application open ``path``.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    path : str or Path</span>
-<span class="sd">        File to display.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    str</span>
-<span class="sd">        ``dipy-skyline://open?path=...`` with the absolute path percent-encoded.</span>
-<span class="sd">    """</span>
-    <span class="n">query</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlencode</span><span class="p">(</span>
-        <span class="p">{</span><span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">absolute</span><span class="p">())},</span> <span class="n">quote_via</span><span class="o">=</span><span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">quote</span>
-    <span class="p">)</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">SKYLINE_URL_SCHEME</span><span class="si">}</span><span class="s2">://open?</span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">"</span></div>
-
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_cannot_open</span><span class="p">(</span><span class="n">argument</span><span class="p">,</span> <span class="n">reason</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Build the error raised when Skyline is asked to open something invalid.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    argument : str</span>
-<span class="sd">        What Skyline was asked to open.</span>
-<span class="sd">    reason : str</span>
-<span class="sd">        Why it cannot be opened.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    ValueError</span>
-<span class="sd">        Error naming the argument and the reason.</span>
-<span class="sd">    """</span>
-    <span class="n">shown</span> <span class="o">=</span> <span class="n">argument</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">argument</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">200</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">argument</span><span class="p">[:</span><span class="mi">200</span><span class="p">]</span><span class="si">}</span><span class="s2">..."</span>
-    <span class="k">return</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Skyline cannot open </span><span class="si">{</span><span class="n">shown</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_is_network_path</span><span class="p">(</span><span class="n">location</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Tell whether a path points to a network share, which is never opened.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    location : str</span>
-<span class="sd">        File path as received from a link or a ``file:`` URL.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    bool</span>
-<span class="sd">        True on Windows for a UNC path (``\\\\server\\share``), False elsewhere.</span>
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"win32"</span> <span class="ow">and</span> <span class="n">PureWindowsPath</span><span class="p">(</span><span class="n">location</span><span class="p">)</span><span class="o">.</span><span class="n">drive</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span>
-        <span class="s2">"</span><span class="se">\\\\</span><span class="s2">"</span>
-    <span class="p">)</span>
-
-
-<div class="viewcode-block" id="skyline_target">
-<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.skyline_app.skyline_target">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">skyline_target</span><span class="p">(</span><span class="n">argument</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""File Skyline is asked to open by a link, a ``file:`` URL or a path.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    argument : str</span>
-<span class="sd">        ``dipy-skyline://open?path=...`` link, ``file:`` URL or file path.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    Path</span>
-<span class="sd">        Absolute path of an existing file of a format Skyline can display.</span>
-
-<span class="sd">    Raises</span>
-<span class="sd">    ------</span>
-<span class="sd">    ValueError</span>
-<span class="sd">        If the argument is not one of the accepted forms, or does not name an</span>
-<span class="sd">        existing file whose name ends with one of ``SKYLINE_FORMATS``.</span>
-<span class="sd">    """</span>
-    <span class="n">parts</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlsplit</span><span class="p">(</span><span class="n">argument</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">parts</span><span class="o">.</span><span class="n">scheme</span> <span class="o">==</span> <span class="n">SKYLINE_URL_SCHEME</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">parts</span><span class="o">.</span><span class="n">netloc</span> <span class="o">!=</span> <span class="s2">"open"</span> <span class="ow">or</span> <span class="n">parts</span><span class="o">.</span><span class="n">path</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"/"</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">_cannot_open</span><span class="p">(</span><span class="n">argument</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"not a </span><span class="si">{</span><span class="n">SKYLINE_URL_SCHEME</span><span class="si">}</span><span class="s2">://open link"</span><span class="p">)</span>
-        <span class="n">query</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">parse_qs</span><span class="p">(</span><span class="n">parts</span><span class="o">.</span><span class="n">query</span><span class="p">,</span> <span class="n">keep_blank_values</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="n">values</span> <span class="o">=</span> <span class="n">query</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">,</span> <span class="p">[])</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="nb">list</span><span class="p">(</span><span class="n">query</span><span class="p">)</span> <span class="o">!=</span> <span class="p">[</span><span class="s2">"path"</span><span class="p">]</span>
-            <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span>
-            <span class="ow">or</span> <span class="ow">not</span> <span class="n">Path</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">is_absolute</span><span class="p">()</span>
-        <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">_cannot_open</span><span class="p">(</span>
-                <span class="n">argument</span><span class="p">,</span> <span class="s2">"the link must carry exactly one absolute path"</span>
-            <span class="p">)</span>
-        <span class="k">if</span> <span class="n">_is_network_path</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
-            <span class="k">raise</span> <span class="n">_cannot_open</span><span class="p">(</span><span class="n">argument</span><span class="p">,</span> <span class="s2">"network paths are not allowed"</span><span class="p">)</span>
-        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-    <span class="k">elif</span> <span class="n">parts</span><span class="o">.</span><span class="n">scheme</span> <span class="o">==</span> <span class="s2">"file"</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">parts</span><span class="o">.</span><span class="n">netloc</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"localhost"</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">_cannot_open</span><span class="p">(</span><span class="n">argument</span><span class="p">,</span> <span class="s2">"network paths are not allowed"</span><span class="p">)</span>
-        <span class="n">location</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">url2pathname</span><span class="p">(</span><span class="n">parts</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">_is_network_path</span><span class="p">(</span><span class="n">location</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">_cannot_open</span><span class="p">(</span><span class="n">argument</span><span class="p">,</span> <span class="s2">"network paths are not allowed"</span><span class="p">)</span>
-        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">location</span><span class="p">)</span>
-    <span class="k">elif</span> <span class="s2">"://"</span> <span class="ow">in</span> <span class="n">argument</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">_cannot_open</span><span class="p">(</span><span class="n">argument</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"not a </span><span class="si">{</span><span class="n">SKYLINE_URL_SCHEME</span><span class="si">}</span><span class="s2">://open link"</span><span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">argument</span><span class="p">)</span><span class="o">.</span><span class="n">absolute</span><span class="p">()</span>
-
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-        <span class="k">raise</span> <span class="n">_cannot_open</span><span class="p">(</span><span class="n">argument</span><span class="p">,</span> <span class="s2">"no such file"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">SKYLINE_FORMATS</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">_cannot_open</span><span class="p">(</span><span class="n">argument</span><span class="p">,</span> <span class="s2">"unsupported file type"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">path</span></div>
-
-
-
-<div class="viewcode-block" id="missing_viz_requirements">
-<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.skyline_app.missing_viz_requirements">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">missing_viz_requirements</span><span class="p">():</span>
-<span class="w">    </span><span class="sd">"""Requirements of the ``viz`` extra that Skyline imports and are missing.</span>
-
-<span class="sd">    Only the installed package metadata is read; no viewer package is imported.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    list of str</span>
-<span class="sd">        Requirement specifiers such as ``"fury&gt;=2.1.0"``. Empty when the extra</span>
-<span class="sd">        is satisfied, or when DIPY has no installed metadata to read.</span>
-
-<span class="sd">    Notes</span>
-<span class="sd">    -----</span>
-<span class="sd">    ``optional_package`` is not used here: it imports each package, which</span>
-<span class="sd">    would load numpy and the viewer stack in a module that must stay light, and</span>
-<span class="sd">    it returns no requirement specifier to hand to the installer. The metadata</span>
-<span class="sd">    holds both, so the ``viz`` extra of ``pyproject.toml`` stays the only list.</span>
-<span class="sd">    """</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">specifiers</span> <span class="o">=</span> <span class="n">importlib</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">requires</span><span class="p">(</span><span class="s2">"dipy"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
-    <span class="k">except</span> <span class="n">importlib</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">PackageNotFoundError</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">[]</span>
-
-    <span class="n">missing</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">specifier</span> <span class="ow">in</span> <span class="n">specifiers</span><span class="p">:</span>
-        <span class="n">requirement</span> <span class="o">=</span> <span class="n">Requirement</span><span class="p">(</span><span class="n">specifier</span><span class="p">)</span>
-        <span class="n">marker</span> <span class="o">=</span> <span class="n">requirement</span><span class="o">.</span><span class="n">marker</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="n">canonicalize_name</span><span class="p">(</span><span class="n">requirement</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_SKYLINE_PACKAGE_NAMES</span>
-            <span class="ow">or</span> <span class="n">marker</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="ow">or</span> <span class="ow">not</span> <span class="n">marker</span><span class="o">.</span><span class="n">evaluate</span><span class="p">({</span><span class="s2">"extra"</span><span class="p">:</span> <span class="s2">"viz"</span><span class="p">})</span>
-            <span class="ow">or</span> <span class="n">marker</span><span class="o">.</span><span class="n">evaluate</span><span class="p">({</span><span class="s2">"extra"</span><span class="p">:</span> <span class="s2">""</span><span class="p">})</span>
-        <span class="p">):</span>
-            <span class="k">continue</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">installed</span> <span class="o">=</span> <span class="n">importlib</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">version</span><span class="p">(</span><span class="n">requirement</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-        <span class="k">except</span> <span class="n">importlib</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">PackageNotFoundError</span><span class="p">:</span>
-            <span class="n">installed</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">installed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">requirement</span><span class="o">.</span><span class="n">specifier</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span>
-            <span class="n">installed</span><span class="p">,</span> <span class="n">prereleases</span><span class="o">=</span><span class="kc">True</span>
-        <span class="p">):</span>
-            <span class="n">missing</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">requirement</span><span class="o">.</span><span class="n">name</span><span class="si">}{</span><span class="n">requirement</span><span class="o">.</span><span class="n">specifier</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">missing</span></div>
-
-
-
-<div class="viewcode-block" id="launcher_command">
-<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.skyline_app.launcher_command">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">launcher_command</span><span class="p">():</span>
-<span class="w">    </span><span class="sd">"""Command prefix that opens a file in Skyline with this interpreter.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    list of str</span>
-<span class="sd">        Command to which the file to open is appended.</span>
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="n">PYTHON_SAFE_PATH</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">LAUNCH_BOOTSTRAP</span><span class="p">]</span></div>
-
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_applescript_string</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Quote text as an AppleScript string literal.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    text : str</span>
-<span class="sd">        Text to quote.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    str</span>
-<span class="sd">        Double-quoted literal with backslashes and double quotes escaped.</span>
-<span class="sd">    """</span>
-    <span class="n">escaped</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\\\</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'"'</span><span class="p">,</span> <span class="s1">'</span><span class="se">\\</span><span class="s1">"'</span><span class="p">)</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s1">'"</span><span class="si">{</span><span class="n">escaped</span><span class="si">}</span><span class="s1">"'</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_linux_dialog_text</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Prepare a message for the Linux dialog tool ``name``.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    name : str</span>
-<span class="sd">        Dialog tool: ``zenity``, ``kdialog`` or ``notify-send``.</span>
-<span class="sd">    message : str</span>
-<span class="sd">        Text to show.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    str</span>
-<span class="sd">        The message itself for ``zenity``, which is run with ``--no-markup``;</span>
-<span class="sd">        the message with its markup escaped for ``notify-send``; rich text</span>
-<span class="sd">        with the message escaped for ``kdialog``, which may read plain text as</span>
-<span class="sd">        markup and expands backslash sequences.</span>
-<span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"zenity"</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">message</span>
-    <span class="n">escaped</span> <span class="o">=</span> <span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"notify-send"</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">escaped</span>
-    <span class="n">body</span> <span class="o">=</span> <span class="n">escaped</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\\\</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"&lt;br&gt;"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"&lt;qt&gt;</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">&lt;/qt&gt;"</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_acquire_confirmation_slot</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">lock</span><span class="o">=</span><span class="n">_CONFIRM_LOCK</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Claim the right to show a confirmation dialog, so that links cannot flood.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    lock : Path, optional</span>
-<span class="sd">        Lock file; the caller removes it once the dialog is closed.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    bool</span>
-<span class="sd">        False when another confirmation started less than</span>
-<span class="sd">        ``_CONFIRM_LOCK_SECONDS`` ago and has not finished; True otherwise, with</span>
-<span class="sd">        the lock file written.</span>
-<span class="sd">    """</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">age</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">lock</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span>
-    <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
-        <span class="n">age</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">age</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">age</span> <span class="o">&lt;</span> <span class="n">_CONFIRM_LOCK_SECONDS</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">False</span>
-        <span class="n">lock</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">lock</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">lock_file</span><span class="p">:</span>
-            <span class="n">lock_file</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">()))</span>
-    <span class="k">except</span> <span class="ne">FileExistsError</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">return</span> <span class="kc">True</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_report_error</span><span class="p">(</span><span class="n">message</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Log an error and show it in a native dialog.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    message : str</span>
-<span class="sd">        Text of the error.</span>
-<span class="sd">    """</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"win32"</span><span class="p">:</span>
-        <span class="n">ctypes</span><span class="o">.</span><span class="n">windll</span><span class="o">.</span><span class="n">user32</span><span class="o">.</span><span class="n">MessageBoxW</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">APP_NAME</span><span class="p">,</span> <span class="mh">0x10</span><span class="p">)</span>
-    <span class="k">elif</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"darwin"</span><span class="p">:</span>
-        <span class="n">script</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"display alert </span><span class="si">{</span><span class="n">_applescript_string</span><span class="p">(</span><span class="n">APP_NAME</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
-            <span class="sa">f</span><span class="s2">"message </span><span class="si">{</span><span class="n">_applescript_string</span><span class="p">(</span><span class="n">message</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-        <span class="p">)</span>
-        <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="s2">"osascript"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="n">script</span><span class="p">],</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">arguments</span> <span class="ow">in</span> <span class="n">_LINUX_DIALOGS</span><span class="p">:</span>
-            <span class="n">tool</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">tool</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">text</span> <span class="o">=</span> <span class="n">_linux_dialog_text</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">message</span><span class="p">)</span>
-                <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="n">tool</span><span class="p">,</span> <span class="o">*</span><span class="n">arguments</span><span class="p">,</span> <span class="n">text</span><span class="p">],</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-                <span class="k">break</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_confirm_open</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Ask the user to confirm that a link may open a file.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    path : Path</span>
-<span class="sd">        File that the link asks Skyline to open.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    bool</span>
-<span class="sd">        True when the user agrees to open the file.</span>
-
-<span class="sd">    Raises</span>
-<span class="sd">    ------</span>
-<span class="sd">    RuntimeError</span>
-<span class="sd">        On Linux, if neither ``zenity`` nor ``kdialog`` is installed.</span>
-<span class="sd">    """</span>
-    <span class="n">resolved</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
-    <span class="n">shown</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="n">resolved</span><span class="p">)</span> <span class="o">!=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
-        <span class="n">shown</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">(a link to </span><span class="si">{</span><span class="n">resolved</span><span class="si">}</span><span class="s2">)"</span>
-    <span class="n">message</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"A link asks </span><span class="si">{</span><span class="n">APP_NAME</span><span class="si">}</span><span class="s2"> to open:</span><span class="se">\n\n</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">Open this file?"</span>
-    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"win32"</span><span class="p">:</span>
-        <span class="c1"># MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2: No is the default; 6 is IDYES.</span>
-        <span class="k">return</span> <span class="n">ctypes</span><span class="o">.</span><span class="n">windll</span><span class="o">.</span><span class="n">user32</span><span class="o">.</span><span class="n">MessageBoxW</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">APP_NAME</span><span class="p">,</span> <span class="mh">0x124</span><span class="p">)</span> <span class="o">==</span> <span class="mi">6</span>
-    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"darwin"</span><span class="p">:</span>
-        <span class="n">script</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"display dialog </span><span class="si">{</span><span class="n">_applescript_string</span><span class="p">(</span><span class="n">message</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
-            <span class="sa">f</span><span class="s2">"with title </span><span class="si">{</span><span class="n">_applescript_string</span><span class="p">(</span><span class="n">APP_NAME</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
-            <span class="s1">'buttons {"Cancel", "Open"} default button "Cancel" '</span>
-            <span class="s1">'cancel button "Cancel" with icon caution'</span>
-        <span class="p">)</span>
-        <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="s2">"osascript"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="n">script</span><span class="p">],</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span>
-    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">arguments</span> <span class="ow">in</span> <span class="n">_LINUX_CONFIRM_DIALOGS</span><span class="p">:</span>
-        <span class="n">tool</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">tool</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">text</span> <span class="o">=</span> <span class="n">_linux_dialog_text</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">message</span><span class="p">)</span>
-            <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="n">tool</span><span class="p">,</span> <span class="o">*</span><span class="n">arguments</span><span class="p">,</span> <span class="n">text</span><span class="p">],</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span>
-    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-        <span class="s2">"Opening files from links needs zenity or kdialog to ask for "</span>
-        <span class="sa">f</span><span class="s2">"confirmation; open </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> from the file manager instead."</span>
-    <span class="p">)</span>
-
-
-<div class="viewcode-block" id="main">
-<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.skyline_app.main">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Open Skyline, on a file when one is given, reporting problems in a dialog.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    argv : list of str</span>
-<span class="sd">        Command-line arguments: nothing, or one ``dipy-skyline://open`` link,</span>
-<span class="sd">        ``file:`` URL or file path.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    int</span>
-<span class="sd">        Exit code: 0 on success or when the user cancels a link, 1 when Skyline</span>
-<span class="sd">        cannot run, 2 for bad arguments.</span>
-<span class="sd">    """</span>
-    <span class="c1"># The DIPY logger binds ``sys.stdout`` when it is imported, which is None</span>
-    <span class="c1"># without a console (``pythonw``): log to the file and drop that handler.</span>
-    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">stdout</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">sys</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">SKYLINE_HOME</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="n">log</span> <span class="o">=</span> <span class="nb">open</span><span class="p">(</span><span class="n">APP_LOG_FILE</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="n">buffering</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>  <span class="c1"># noqa: SIM115</span>
-        <span class="n">sys</span><span class="o">.</span><span class="n">stdout</span> <span class="o">=</span> <span class="n">log</span> <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">stdout</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sys</span><span class="o">.</span><span class="n">stdout</span>
-        <span class="n">sys</span><span class="o">.</span><span class="n">stderr</span> <span class="o">=</span> <span class="n">log</span> <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sys</span><span class="o">.</span><span class="n">stderr</span>
-        <span class="k">for</span> <span class="n">handler</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">logger</span><span class="o">.</span><span class="n">handlers</span><span class="p">):</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">handler</span><span class="p">,</span> <span class="n">CustomHandler</span><span class="p">)</span> <span class="ow">and</span> <span class="n">handler</span><span class="o">.</span><span class="n">stream</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">logger</span><span class="o">.</span><span class="n">removeHandler</span><span class="p">(</span><span class="n">handler</span><span class="p">)</span>
-    <span class="n">SKYLINE_HOME</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="k">with</span> <span class="n">file_handler</span><span class="p">(</span><span class="n">APP_LOG_FILE</span><span class="p">):</span>
-        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DIPY </span><span class="si">{</span><span class="n">dipy_version</span><span class="si">}</span><span class="s2"> Skyline launcher: </span><span class="si">{</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="n">_report_error</span><span class="p">(</span><span class="s2">"Skyline opens one file at a time."</span><span class="p">)</span>
-            <span class="k">return</span> <span class="mi">2</span>
-
-        <span class="n">target</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">argv</span><span class="p">:</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">target</span> <span class="o">=</span> <span class="n">skyline_target</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-            <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
-                <span class="n">_report_error</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">err</span><span class="p">))</span>
-                <span class="k">return</span> <span class="mi">2</span>
-
-            <span class="k">if</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlsplit</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">scheme</span> <span class="o">==</span> <span class="n">SKYLINE_URL_SCHEME</span><span class="p">:</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">_acquire_confirmation_slot</span><span class="p">():</span>
-                    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"A confirmation is already open; ignored this link."</span><span class="p">)</span>
-                    <span class="k">return</span> <span class="mi">0</span>
-                <span class="k">try</span><span class="p">:</span>
-                    <span class="n">confirmed</span> <span class="o">=</span> <span class="n">_confirm_open</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
-                <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
-                    <span class="n">_report_error</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">err</span><span class="p">))</span>
-                    <span class="k">return</span> <span class="mi">1</span>
-                <span class="k">finally</span><span class="p">:</span>
-                    <span class="n">_CONFIRM_LOCK</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">confirmed</span><span class="p">:</span>
-                    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Opening </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2"> was cancelled."</span><span class="p">)</span>
-                    <span class="k">return</span> <span class="mi">0</span>
-
-        <span class="n">missing</span> <span class="o">=</span> <span class="n">missing_viz_requirements</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
-            <span class="n">_report_error</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Skyline needs packages that are not installed in </span><span class="si">{</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="si">}</span><span class="s2">: "</span>
-                <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s1">. Run "dipy_skyline --setup" in a terminal '</span>
-                <span class="s2">"of this environment."</span>
-            <span class="p">)</span>
-            <span class="k">return</span> <span class="mi">1</span>
-
-        <span class="n">sys</span><span class="o">.</span><span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="s2">"dipy_skyline"</span><span class="p">,</span>
-            <span class="s2">"run"</span> <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">skyline_argument</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">target</span><span class="p">),</span>
-        <span class="p">]</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">cli</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">exception</span><span class="p">(</span><span class="s2">"Skyline stopped with an error"</span><span class="p">)</span>
-            <span class="n">_report_error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Skyline stopped with an error; details in </span><span class="si">{</span><span class="n">APP_LOG_FILE</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
-            <span class="k">return</span> <span class="mi">1</span>
-    <span class="k">return</span> <span class="mi">0</span></div>
-
+<span class="c1"># Bump whenever the registered command, ``Exec`` line or applet script changes.</span>
+<span class="n">REGISTRATION_VERSION</span> <span class="o">=</span> <span class="mi">2</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_app_command</span><span class="p">():</span>
@@ -1821,6 +1310,12 @@ document.write(`
 <span class="sd">    -------</span>
 <span class="sd">    list of str</span>
 <span class="sd">        Registry keys and shortcut files created.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    The command ends with ``"%1"``: Explorer starts one launcher for each</span>
+<span class="sd">    selected file, and the launchers merge their files into one window</span>
+<span class="sd">    (``dipy.desktop.ipc.collect_batch``).</span>
 <span class="sd">    """</span>
     <span class="n">command</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">subprocess</span><span class="o">.</span><span class="n">list2cmdline</span><span class="p">(</span><span class="n">_app_command</span><span class="p">())</span><span class="si">}</span><span class="s1"> "%1"'</span>
     <span class="n">icon_value</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'"</span><span class="si">{</span><span class="n">icon</span><span class="si">}</span><span class="s1">",0'</span>
@@ -1830,6 +1325,11 @@ document.write(`
     <span class="n">_windows_set_value</span><span class="p">(</span><span class="n">key_path</span><span class="o">=</span><span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_WINDOWS_SCHEME_KEY</span><span class="si">}</span><span class="s2">\DefaultIcon"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">icon_value</span><span class="p">)</span>
     <span class="n">_windows_set_value</span><span class="p">(</span>
         <span class="n">key_path</span><span class="o">=</span><span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_WINDOWS_SCHEME_KEY</span><span class="si">}</span><span class="s2">\shell\open\command"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">command</span>
+    <span class="p">)</span>
+    <span class="n">_windows_set_value</span><span class="p">(</span>
+        <span class="n">key_path</span><span class="o">=</span><span class="n">_WINDOWS_SCHEME_KEY</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"DipyRegistration"</span><span class="p">,</span>
+        <span class="n">value</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">REGISTRATION_VERSION</span><span class="p">),</span>
     <span class="p">)</span>
 
     <span class="n">_windows_set_value</span><span class="p">(</span><span class="n">key_path</span><span class="o">=</span><span class="n">_WINDOWS_PROGID_KEY</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">APP_NAME</span><span class="si">}</span><span class="s2"> data"</span><span class="p">)</span>
@@ -2197,12 +1697,13 @@ document.write(`
             <span class="s2">"Type=Application"</span><span class="p">,</span>
             <span class="sa">f</span><span class="s2">"Name=</span><span class="si">{</span><span class="n">APP_NAME</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="s2">"Comment=Diffusion MRI and tractography viewer"</span><span class="p">,</span>
-            <span class="sa">f</span><span class="s2">"Exec=</span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">quoted_arguments</span><span class="p">)</span><span class="si">}</span><span class="s2"> %u"</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"Exec=</span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">quoted_arguments</span><span class="p">)</span><span class="si">}</span><span class="s2"> %U"</span><span class="p">,</span>
             <span class="sa">f</span><span class="s2">"Icon=</span><span class="si">{</span><span class="n">_LINUX_ICON_NAME</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="s2">"Terminal=false"</span><span class="p">,</span>
             <span class="s2">"Categories=Science;MedicalSoftware;Graphics;"</span><span class="p">,</span>
             <span class="s2">"MimeType="</span> <span class="o">+</span> <span class="s2">";"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">desktop_mime_types</span><span class="p">)</span> <span class="o">+</span> <span class="s2">";"</span><span class="p">,</span>
             <span class="n">_LINUX_ENTRY_MARKER</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"X-DIPY-Registration=</span><span class="si">{</span><span class="n">REGISTRATION_VERSION</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="s2">""</span><span class="p">,</span>
         <span class="p">]</span>
     <span class="p">)</span>
@@ -2348,12 +1849,12 @@ document.write(`
 <span class="sd">        If ``app`` exists and is not a Skyline application, or if</span>
 <span class="sd">        ``osacompile`` cannot create the application.</span>
 <span class="sd">    """</span>
-    <span class="n">python</span> <span class="o">=</span> <span class="n">_applescript_string</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">))</span>
-    <span class="n">module</span> <span class="o">=</span> <span class="n">_applescript_string</span><span class="p">(</span>
+    <span class="n">python</span> <span class="o">=</span> <span class="n">applescript_string</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">))</span>
+    <span class="n">module</span> <span class="o">=</span> <span class="n">applescript_string</span><span class="p">(</span>
         <span class="sa">f</span><span class="s2">" </span><span class="si">{</span><span class="n">PYTHON_SAFE_PATH</span><span class="si">}</span><span class="s2"> -c </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">LAUNCH_BOOTSTRAP</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
     <span class="p">)</span>
-    <span class="n">background</span> <span class="o">=</span> <span class="n">_applescript_string</span><span class="p">(</span><span class="s2">" &gt; /dev/null 2&gt;&amp;1 &amp;"</span><span class="p">)</span>
-    <span class="n">space</span> <span class="o">=</span> <span class="n">_applescript_string</span><span class="p">(</span><span class="s2">" "</span><span class="p">)</span>
+    <span class="n">background</span> <span class="o">=</span> <span class="n">applescript_string</span><span class="p">(</span><span class="s2">" &gt; /dev/null 2&gt;&amp;1 &amp;"</span><span class="p">)</span>
+    <span class="n">space</span> <span class="o">=</span> <span class="n">applescript_string</span><span class="p">(</span><span class="s2">" "</span><span class="p">)</span>
     <span class="n">start</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"do shell script </span><span class="si">{</span><span class="n">python</span><span class="si">}</span><span class="s2"> &amp; </span><span class="si">{</span><span class="n">module</span><span class="si">}</span><span class="s2">"</span>
     <span class="n">script</span> <span class="o">=</span> <span class="p">[</span>
         <span class="s2">"on run"</span><span class="p">,</span>
@@ -2363,9 +1864,14 @@ document.write(`
         <span class="sa">f</span><span class="s2">"    </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> &amp; </span><span class="si">{</span><span class="n">space</span><span class="si">}</span><span class="s2"> &amp; quoted form of theURL &amp; </span><span class="si">{</span><span class="n">background</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="s2">"end open location"</span><span class="p">,</span>
         <span class="s2">"on open theFiles"</span><span class="p">,</span>
+        <span class="s1">'    set fileArguments to ""'</span><span class="p">,</span>
         <span class="s2">"    repeat with f in theFiles"</span><span class="p">,</span>
-        <span class="p">(</span><span class="sa">f</span><span class="s2">"        </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> &amp; </span><span class="si">{</span><span class="n">space</span><span class="si">}</span><span class="s2"> &amp; quoted form of POSIX path of f &amp; </span><span class="si">{</span><span class="n">background</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
+        <span class="p">(</span>
+            <span class="s2">"        set fileArguments to fileArguments &amp; "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">space</span><span class="si">}</span><span class="s2"> &amp; quoted form of POSIX path of f"</span>
+        <span class="p">),</span>
         <span class="s2">"    end repeat"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"    </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> &amp; fileArguments &amp; </span><span class="si">{</span><span class="n">background</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="s2">"end open"</span><span class="p">,</span>
     <span class="p">]</span>
 
@@ -2403,6 +1909,7 @@ document.write(`
                 <span class="s2">"CFBundleIdentifier"</span><span class="p">:</span> <span class="n">BUNDLE_ID</span><span class="p">,</span>
                 <span class="s2">"CFBundleName"</span><span class="p">:</span> <span class="n">APP_NAME</span><span class="p">,</span>
                 <span class="s2">"CFBundleIconFile"</span><span class="p">:</span> <span class="s2">"applet"</span><span class="p">,</span>
+                <span class="s2">"DipyRegistration"</span><span class="p">:</span> <span class="n">REGISTRATION_VERSION</span><span class="p">,</span>
                 <span class="s2">"CFBundleURLTypes"</span><span class="p">:</span> <span class="p">[</span>
                     <span class="p">{</span>
                         <span class="s2">"CFBundleURLName"</span><span class="p">:</span> <span class="n">BUNDLE_ID</span><span class="p">,</span>
@@ -2491,7 +1998,7 @@ document.write(`
 
 
 <div class="viewcode-block" id="registered_interpreter">
-<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.skyline_app.registered_interpreter">[docs]</a>
+<a class="viewcode-back" href="../../../reference/dipy.desktop.html#dipy.desktop.registration.registered_interpreter">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">registered_interpreter</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Interpreter that the registered Skyline application runs with.</span>
 
@@ -2515,7 +2022,7 @@ document.write(`
 
 
 <div class="viewcode-block" id="register_app">
-<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.skyline_app.register_app">[docs]</a>
+<a class="viewcode-back" href="../../../reference/dipy.desktop.html#dipy.desktop.registration.register_app">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">register_app</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Register Skyline as an application that runs with this interpreter.</span>
 
@@ -2570,7 +2077,7 @@ document.write(`
 
 
 <div class="viewcode-block" id="unregister_app">
-<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.skyline_app.unregister_app">[docs]</a>
+<a class="viewcode-back" href="../../../reference/dipy.desktop.html#dipy.desktop.registration.unregister_app">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">unregister_app</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Remove the Skyline application registration, whichever environment made it."""</span>
     <span class="n">previous</span> <span class="o">=</span> <span class="n">registered_interpreter</span><span class="p">()</span>
@@ -2589,7 +2096,7 @@ document.write(`
 
 
 <div class="viewcode-block" id="try_register_app">
-<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.skyline_app.try_register_app">[docs]</a>
+<a class="viewcode-back" href="../../../reference/dipy.desktop.html#dipy.desktop.registration.try_register_app">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">try_register_app</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Register Skyline as an application, logging instead of raising on failure.</span>
 
@@ -2665,13 +2172,48 @@ document.write(`
     <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span>
 
 
+<div class="viewcode-block" id="registered_version">
+<a class="viewcode-back" href="../../../reference/dipy.desktop.html#dipy.desktop.registration.registered_version">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">registered_version</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">"""Version of the command stored in the operating system registration.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    int or None</span>
+<span class="sd">        ``REGISTRATION_VERSION`` the registration was written with, or None</span>
+<span class="sd">        when Skyline is not registered or the registration predates versions.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"win32"</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">with</span> <span class="n">winreg</span><span class="o">.</span><span class="n">OpenKey</span><span class="p">(</span><span class="n">winreg</span><span class="o">.</span><span class="n">HKEY_CURRENT_USER</span><span class="p">,</span> <span class="n">_WINDOWS_SCHEME_KEY</span><span class="p">)</span> <span class="k">as</span> <span class="n">key</span><span class="p">:</span>
+                <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">winreg</span><span class="o">.</span><span class="n">QueryValueEx</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">"DipyRegistration"</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"darwin"</span><span class="p">:</span>
+        <span class="n">plist_path</span> <span class="o">=</span> <span class="n">_macos_app_path</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"Contents"</span> <span class="o">/</span> <span class="s2">"Info.plist"</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">plist_path</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">plist_file</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">plistlib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">plist_file</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"DipyRegistration"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">plistlib</span><span class="o">.</span><span class="n">InvalidFileException</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">desktop_file</span> <span class="o">=</span> <span class="n">_linux_files</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">desktop_file</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^X-DIPY-Registration=(\d+)$"</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">flags</span><span class="o">=</span><span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span></div>
+
+
+
 <div class="viewcode-block" id="ensure_app_registered">
-<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.skyline_app.ensure_app_registered">[docs]</a>
+<a class="viewcode-back" href="../../../reference/dipy.desktop.html#dipy.desktop.registration.ensure_app_registered">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">ensure_app_registered</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Register Skyline as an application unless a working registration exists.</span>
 
 <span class="sd">    Called by ``dipy_auto --register_skyline``. A registration made by any</span>
-<span class="sd">    environment is kept while its interpreter exists and finds DIPY. Nothing is</span>
+<span class="sd">    environment is kept while its interpreter exists, finds DIPY, and was</span>
+<span class="sd">    written by this ``REGISTRATION_VERSION`` or a later one. Nothing is</span>
 <span class="sd">    registered on Linux without a graphical session. Nothing is asked and</span>
 <span class="sd">    nothing is installed; failures are logged, never raised.</span>
 
@@ -2681,7 +2223,11 @@ document.write(`
 <span class="sd">        True when a working registration exists afterwards.</span>
 <span class="sd">    """</span>
     <span class="n">interpreter</span> <span class="o">=</span> <span class="n">registered_interpreter</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">interpreter</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_interpreter_has_dipy</span><span class="p">(</span><span class="n">interpreter</span><span class="p">):</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">interpreter</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">and</span> <span class="n">_interpreter_has_dipy</span><span class="p">(</span><span class="n">interpreter</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="p">(</span><span class="n">registered_version</span><span class="p">()</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">REGISTRATION_VERSION</span>
+    <span class="p">):</span>
         <span class="k">return</span> <span class="kc">True</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_has_display</span><span class="p">():</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
@@ -2710,7 +2256,7 @@ document.write(`
 
 
 <div class="viewcode-block" id="setup_app">
-<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.skyline_app.setup_app">[docs]</a>
+<a class="viewcode-back" href="../../../reference/dipy.desktop.html#dipy.desktop.registration.setup_app">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">setup_app</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Install the missing viewer packages and register Skyline as an application.</span>
 
@@ -2771,10 +2317,6 @@ document.write(`
 
     <span class="k">return</span> <span class="n">try_register_app</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span></div>
 
-
-
-<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
-    <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="n">main</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">:]))</span>
 </pre></div>
 
                 </article>
