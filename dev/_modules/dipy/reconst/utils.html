@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.reconst.utils &#8212; dipy 1.13.0.dev0+git20261130.dace434 documentation</title>
+    <title>dipy.reconst.utils &#8212; dipy 1.13.0.dev0+git20261201.ab4a797 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=524c7c5d"></script>
+    <script src="../../../_static/documentation_options.js?v=23d0e54a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -884,6 +884,9 @@ document.write(`
                   
   <h1>Source code for dipy.reconst.utils</h1><div class="highlight"><pre>
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">polar</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.dti</span><span class="w"> </span><span class="kn">import</span> <span class="n">from_lower_triangular</span><span class="p">,</span> <span class="n">lower_triangular</span>
 
 
 <div class="viewcode-block" id="dki_design_matrix">
@@ -1155,7 +1158,7 @@ document.write(`
 
 <div class="viewcode-block" id="convert_tensors">
 <a class="viewcode-back" href="../../../reference/dipy.reconst.html#dipy.reconst.utils.convert_tensors">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">convert_tensors</span><span class="p">(</span><span class="n">tensor</span><span class="p">,</span> <span class="n">from_format</span><span class="p">,</span> <span class="n">to_format</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">convert_tensors</span><span class="p">(</span><span class="n">tensor</span><span class="p">,</span> <span class="n">from_format</span><span class="p">,</span> <span class="n">to_format</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">affine</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Convert tensors from one format to another.</span>
 
 <span class="sd">    Parameters</span>
@@ -1166,13 +1169,21 @@ document.write(`
 <span class="sd">        Format of the input tensor. Options: 'dipy', 'mrtrix', 'ants', 'fsl'.</span>
 <span class="sd">    to_format : str</span>
 <span class="sd">        Format of the output tensor. Options: 'dipy', 'mrtrix', 'ants', 'fsl'.</span>
+<span class="sd">    affine : ndarray (4, 4), optional</span>
+<span class="sd">        Voxel-to-world affine of the image. If given, tensors are also</span>
+<span class="sd">        reoriented between the frames of the formats: world (scanner) space</span>
+<span class="sd">        for 'mrtrix', the voxel frame for 'dipy' and 'ants', and for 'fsl',</span>
+<span class="sd">        the voxel frame with its first axis flipped if the determinant of the</span>
+<span class="sd">        affine is positive (neurological storage order). 'dipy' tensors are</span>
+<span class="sd">        assumed to be in the voxel frame, which is not the case if they were</span>
+<span class="sd">        fitted with the FSL b-vectors of an image with a positive determinant.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
 <span class="sd">    - DIPY order: [Dxx, Dxy, Dyy, Dxz, Dyz, Dzz].</span>
 <span class="sd">      Shape: [i, j , k, 6].</span>
 <span class="sd">      See: https://github.com/dipy/dipy/blob/master/dipy/reconst/dti.py#L1639</span>
-<span class="sd">    - MRTRIX order: [Dxx, Dyy, Dzz, Dxy, Dxz, Dyz]</span>
+<span class="sd">    - MRTRIX order: [Dxx, Dyy, Dzz, Dxy, Dxz, Dyz], in world space.</span>
 <span class="sd">       Shape: [i, j , k, 6].</span>
 <span class="sd">       See: https://mrtrix.readthedocs.io/en/dev/reference/commands/dwi2tensor.html  # noqa</span>
 <span class="sd">    - ANTS: [Dxx, Dxy, Dyy, Dxz, Dyz, Dzz].</span>
@@ -1189,26 +1200,38 @@ document.write(`
         <span class="s2">"ants"</span><span class="p">:</span> <span class="p">[[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">]],</span>
     <span class="p">}</span>
 
-    <span class="k">if</span> <span class="n">from_format</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tensor_order</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+    <span class="n">from_format</span><span class="p">,</span> <span class="n">to_format</span> <span class="o">=</span> <span class="n">from_format</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">to_format</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">from_format</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tensor_order</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown tensor format: </span><span class="si">{</span><span class="n">from_format</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">to_format</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tensor_order</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+    <span class="k">if</span> <span class="n">to_format</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tensor_order</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown tensor format: </span><span class="si">{</span><span class="n">to_format</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">from_format</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="n">to_format</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+    <span class="k">if</span> <span class="n">from_format</span> <span class="o">==</span> <span class="n">to_format</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">tensor</span>
 
-    <span class="k">if</span> <span class="n">from_format</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"ants"</span><span class="p">,</span> <span class="s2">"dipy"</span><span class="p">]:</span>
+    <span class="k">if</span> <span class="n">from_format</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"ants"</span><span class="p">,</span> <span class="s2">"dipy"</span><span class="p">]:</span>
         <span class="n">tensor</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">tensor</span><span class="p">)</span> <span class="k">if</span> <span class="n">tensor</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">5</span> <span class="k">else</span> <span class="n">tensor</span>
 
-    <span class="n">tensor_dipy</span> <span class="o">=</span> <span class="n">tensor</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">tensor_order</span><span class="p">[</span><span class="n">from_format</span><span class="o">.</span><span class="n">lower</span><span class="p">()][</span><span class="mi">0</span><span class="p">]]</span>
+    <span class="n">tensor_dipy</span> <span class="o">=</span> <span class="n">tensor</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">tensor_order</span><span class="p">[</span><span class="n">from_format</span><span class="p">][</span><span class="mi">0</span><span class="p">]]</span>
 
-    <span class="k">if</span> <span class="n">to_format</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"ants"</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">affine</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># Rotations from the frame of each format to the voxel frame</span>
+        <span class="n">linear</span> <span class="o">=</span> <span class="n">affine</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="p">:</span><span class="mi">3</span><span class="p">]</span>
+        <span class="n">to_voxel</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"mrtrix"</span><span class="p">:</span> <span class="n">polar</span><span class="p">(</span><span class="n">linear</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">,</span>
+            <span class="s2">"fsl"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">([</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">det</span><span class="p">(</span><span class="n">linear</span><span class="p">)),</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]),</span>
+        <span class="p">}</span>
+        <span class="n">eye</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+        <span class="n">rot</span> <span class="o">=</span> <span class="n">to_voxel</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">to_format</span><span class="p">,</span> <span class="n">eye</span><span class="p">)</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">to_voxel</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">from_format</span><span class="p">,</span> <span class="n">eye</span><span class="p">)</span>
+        <span class="n">tensor_dipy</span> <span class="o">=</span> <span class="n">lower_triangular</span><span class="p">(</span><span class="n">rot</span> <span class="o">@</span> <span class="n">from_lower_triangular</span><span class="p">(</span><span class="n">tensor_dipy</span><span class="p">)</span> <span class="o">@</span> <span class="n">rot</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">to_format</span> <span class="o">==</span> <span class="s2">"ants"</span><span class="p">:</span>
         <span class="n">tensor_dipy</span> <span class="o">=</span> <span class="n">tensor_dipy</span><span class="p">[:,</span> <span class="p">:,</span> <span class="p">:,</span> <span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:]</span>
         <span class="k">return</span> <span class="n">tensor_dipy</span>
-    <span class="k">elif</span> <span class="n">to_format</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"dipy"</span><span class="p">:</span>
+    <span class="k">elif</span> <span class="n">to_format</span> <span class="o">==</span> <span class="s2">"dipy"</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">tensor_dipy</span>
 
-    <span class="n">tensor_reordered</span> <span class="o">=</span> <span class="n">tensor_dipy</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">tensor_order</span><span class="p">[</span><span class="n">to_format</span><span class="o">.</span><span class="n">lower</span><span class="p">()][</span><span class="mi">1</span><span class="p">]]</span>
+    <span class="n">tensor_reordered</span> <span class="o">=</span> <span class="n">tensor_dipy</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">tensor_order</span><span class="p">[</span><span class="n">to_format</span><span class="p">][</span><span class="mi">1</span><span class="p">]]</span>
     <span class="k">return</span> <span class="n">tensor_reordered</span></div>
 
 </pre></div>

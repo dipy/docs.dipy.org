@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.io &#8212; dipy 1.13.0.dev0+git20261130.dace434 documentation</title>
+    <title>dipy.workflows.io &#8212; dipy 1.13.0.dev0+git20261201.ab4a797 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=524c7c5d"></script>
+    <script src="../../../_static/documentation_options.js?v=23d0e54a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -2347,18 +2347,42 @@ document.write(`
     <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">input_files</span><span class="p">,</span>
+        <span class="n">to_mrtrix</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">from_mrtrix</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">legacy</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">full_basis</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
         <span class="n">out_dir</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
         <span class="n">out_file</span><span class="o">=</span><span class="s2">"sh_convert_dipy_mrtrix_out.nii.gz"</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Converts SH basis representation between DIPY and MRtrix3 formats.</span>
-<span class="sd">        Because this conversion is equal to its own inverse, it can be used to</span>
-<span class="sd">        convert in either direction: DIPY to MRtrix3 or vice versa.</span>
+<span class="sd">        Without a direction, this conversion is equal to its own inverse, so</span>
+<span class="sd">        it can be used to convert in either direction: DIPY to MRtrix3 or vice</span>
+<span class="sd">        versa. However, MRtrix3 expresses directions in world space and DIPY</span>
+<span class="sd">        in the voxel frame, so unless the image axes are aligned with the</span>
+<span class="sd">        world (RAS) axes, set the direction to also reorient the SH with the</span>
+<span class="sd">        image affine.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        input_files : string or Path</span>
 <span class="sd">            Path to the input files. This path may contain wildcards to</span>
 <span class="sd">            process multiple inputs at once.</span>
+
+<span class="sd">        to_mrtrix : bool, optional</span>
+<span class="sd">            Convert from DIPY to MRtrix3, also reorienting the SH using the</span>
+<span class="sd">            image affine.</span>
+
+<span class="sd">        from_mrtrix : bool, optional</span>
+<span class="sd">            Convert from MRtrix3 to DIPY, also reorienting the SH using the</span>
+<span class="sd">            image affine.</span>
+
+<span class="sd">        legacy : bool, optional</span>
+<span class="sd">            Use ``--no-legacy`` if the DIPY SH use the non-legacy</span>
+<span class="sd">            ``descoteaux07`` basis, which requires ``--to_mrtrix`` or</span>
+<span class="sd">            ``--from_mrtrix``. Legacy basis if not set.</span>
+
+<span class="sd">        full_basis : bool, optional</span>
+<span class="sd">            True if the SH include odd orders.</span>
 
 <span class="sd">        out_dir : string or Path, optional</span>
 <span class="sd">            Where the resulting file will be saved. (default '')</span>
@@ -2368,11 +2392,22 @@ document.write(`
 <span class="sd">            (default 'sh_convert_dipy_mrtrix_out.nii.gz')</span>
 <span class="sd">        """</span>
 
+        <span class="k">if</span> <span class="n">to_mrtrix</span> <span class="ow">and</span> <span class="n">from_mrtrix</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Use only one of to_mrtrix and from_mrtrix."</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">legacy</span> <span class="ow">is</span> <span class="kc">False</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">to_mrtrix</span> <span class="ow">or</span> <span class="n">from_mrtrix</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"--no-legacy requires --to_mrtrix or --from_mrtrix."</span><span class="p">)</span>
+        <span class="n">direction</span> <span class="o">=</span> <span class="n">to_mrtrix</span> <span class="k">if</span> <span class="p">(</span><span class="n">to_mrtrix</span> <span class="ow">or</span> <span class="n">from_mrtrix</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="n">io_it</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_io_iterator</span><span class="p">()</span>
 
         <span class="k">for</span> <span class="n">in_file</span><span class="p">,</span> <span class="n">out_file</span> <span class="ow">in</span> <span class="n">io_it</span><span class="p">:</span>
             <span class="n">data</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">image</span> <span class="o">=</span> <span class="n">load_nifti</span><span class="p">(</span><span class="n">in_file</span><span class="p">,</span> <span class="n">return_img</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-            <span class="n">data</span> <span class="o">=</span> <span class="n">convert_sh_descoteaux_tournier</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">convert_sh_descoteaux_tournier</span><span class="p">(</span>
+                <span class="n">data</span><span class="p">,</span>
+                <span class="n">affine</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">affine</span><span class="p">,</span>
+                <span class="n">to_mrtrix</span><span class="o">=</span><span class="n">direction</span><span class="p">,</span>
+                <span class="n">legacy</span><span class="o">=</span><span class="n">legacy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span><span class="p">,</span>
+                <span class="n">full_basis</span><span class="o">=</span><span class="n">full_basis</span><span class="p">,</span>
+            <span class="p">)</span>
             <span class="n">save_nifti</span><span class="p">(</span><span class="n">out_file</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">hdr</span><span class="o">=</span><span class="n">image</span><span class="o">.</span><span class="n">header</span><span class="p">)</span></div>
 </div>
 
@@ -2400,6 +2435,11 @@ document.write(`
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Converts tensor representation between different formats.</span>
 
+<span class="sd">        Tensors are also reoriented between the frames of the formats using</span>
+<span class="sd">        the image affine: world space for MRtrix3, the voxel frame for DIPY</span>
+<span class="sd">        and ANTs, and for FSL the voxel frame with its first axis flipped for</span>
+<span class="sd">        images stored in neurological order (positive determinant).</span>
+
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        tensor_files : variable string or Path</span>
@@ -2420,7 +2460,7 @@ document.write(`
         <span class="k">for</span> <span class="n">fpath</span><span class="p">,</span> <span class="n">otensor</span> <span class="ow">in</span> <span class="n">io_it</span><span class="p">:</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Converting </span><span class="si">{</span><span class="n">fpath</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="n">data</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">image</span> <span class="o">=</span> <span class="n">load_nifti</span><span class="p">(</span><span class="n">fpath</span><span class="p">,</span> <span class="n">return_img</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-            <span class="n">data</span> <span class="o">=</span> <span class="n">convert_tensors</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">from_format</span><span class="p">,</span> <span class="n">to_format</span><span class="p">)</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">convert_tensors</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">from_format</span><span class="p">,</span> <span class="n">to_format</span><span class="p">,</span> <span class="n">affine</span><span class="o">=</span><span class="n">affine</span><span class="p">)</span>
             <span class="n">save_nifti</span><span class="p">(</span><span class="n">otensor</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">hdr</span><span class="o">=</span><span class="n">image</span><span class="o">.</span><span class="n">header</span><span class="p">)</span></div>
 </div>
 
