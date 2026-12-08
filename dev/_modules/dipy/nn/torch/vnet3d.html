@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.nn.torch.evac &#8212; dipy 1.13.0.dev0+git20261208.7960972 documentation</title>
+    <title>dipy.nn.torch.vnet3d &#8212; dipy 1.13.0.dev0+git20261208.233bb8c documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../../_static/documentation_options.js?v=9c2c73c4"></script>
+    <script src="../../../../_static/documentation_options.js?v=9d7e593b"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -56,7 +56,7 @@
                 gtag('js', new Date());
                 gtag('config', 'G-D610GKJZRC');
             </script>
-    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/dipy/nn/torch/evac';</script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/dipy/nn/torch/vnet3d';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.15.4';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://docs.dipy.org/dev/_static/version_switcher.json';
@@ -865,7 +865,7 @@ document.write(`
     
     <li class="breadcrumb-item"><a href="../../../dipy.html" class="nav-link">dipy</a></li>
     
-    <li class="breadcrumb-item active" aria-current="page">dipy.nn.torch.evac</li>
+    <li class="breadcrumb-item active" aria-current="page">dipy.nn.torch.vnet3d</li>
   </ul>
 </nav>
 </div>
@@ -882,29 +882,15 @@ document.write(`
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <h1>Source code for dipy.nn.torch.evac</h1><div class="highlight"><pre>
-<span></span><span class="ch">#!/usr/bin/python</span>
-<span class="sd">"""Class and helper functions for fitting the EVAC+ model."""</span>
+  <h1>Source code for dipy.nn.torch.vnet3d</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""PyTorch version of the V-net of the EVAC+ model.</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="sd">``dipy.nn.evac.EVACPlus`` builds it to run EVAC+ on a GPU. The CPU path never</span>
+<span class="sd">imports this module, nor PyTorch.</span>
+<span class="sd">"""</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.reslice</span><span class="w"> </span><span class="kn">import</span> <span class="n">reslice</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_fnames</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.torch.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_torch_model</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">normalize</span><span class="p">,</span>
-    <span class="n">recover_img</span><span class="p">,</span>
-    <span class="n">set_logger_level</span><span class="p">,</span>
-    <span class="n">transform_img</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.segment.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">remove_holes_and_islands</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.testing.decorators</span><span class="w"> </span><span class="kn">import</span> <span class="n">doctest_skip_parser</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.deprecator</span><span class="w"> </span><span class="kn">import</span> <span class="n">warning_for_keywords</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
-
-<span class="c1"># A child of the DIPY logger: ``verbose`` only quiets the model messages.</span>
-<span class="n">logger</span> <span class="o">=</span> <span class="n">get_logger</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"dipy.nn"</span><span class="p">)</span>
 
 <span class="n">torch</span><span class="p">,</span> <span class="n">have_torch</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optional_package</span><span class="p">(</span><span class="s2">"torch"</span><span class="p">,</span> <span class="n">min_version</span><span class="o">=</span><span class="s2">"2.2.0"</span><span class="p">)</span>
 <span class="k">if</span> <span class="n">have_torch</span><span class="p">:</span>
@@ -924,54 +910,8 @@ document.write(`
         <span class="k">pass</span>
 
 
-<div class="viewcode-block" id="prepare_img">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.prepare_img">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">prepare_img</span><span class="p">(</span><span class="n">image</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Function to prepare image for model input</span>
-<span class="sd">    Specific to EVAC+</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    image : np.ndarray</span>
-<span class="sd">        Input image</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    input_data : dict</span>
-<span class="sd">    """</span>
-    <span class="n">input1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-    <span class="n">input1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">input1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-
-    <span class="n">input2</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">reslice</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">4</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">new_zooms</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
-    <span class="n">input2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">input2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-    <span class="n">input2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">input2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-
-    <span class="n">input3</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">reslice</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">4</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">new_zooms</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
-    <span class="n">input3</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">input3</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-    <span class="n">input3</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">input3</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-
-    <span class="n">input4</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">reslice</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">4</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">new_zooms</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">8</span><span class="p">))</span>
-    <span class="n">input4</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">input4</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-    <span class="n">input4</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">input4</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-
-    <span class="n">input5</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">reslice</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">4</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">new_zooms</span><span class="o">=</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>
-    <span class="n">input5</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">input5</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-    <span class="n">input5</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">input5</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-
-    <span class="n">input_data</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="n">torch</span><span class="o">.</span><span class="n">from_numpy</span><span class="p">(</span><span class="n">input1</span><span class="p">)</span><span class="o">.</span><span class="n">float</span><span class="p">(),</span>
-        <span class="n">torch</span><span class="o">.</span><span class="n">from_numpy</span><span class="p">(</span><span class="n">input2</span><span class="p">)</span><span class="o">.</span><span class="n">float</span><span class="p">(),</span>
-        <span class="n">torch</span><span class="o">.</span><span class="n">from_numpy</span><span class="p">(</span><span class="n">input3</span><span class="p">)</span><span class="o">.</span><span class="n">float</span><span class="p">(),</span>
-        <span class="n">torch</span><span class="o">.</span><span class="n">from_numpy</span><span class="p">(</span><span class="n">input4</span><span class="p">)</span><span class="o">.</span><span class="n">float</span><span class="p">(),</span>
-        <span class="n">torch</span><span class="o">.</span><span class="n">from_numpy</span><span class="p">(</span><span class="n">input5</span><span class="p">)</span><span class="o">.</span><span class="n">float</span><span class="p">(),</span>
-    <span class="p">]</span>
-
-    <span class="k">return</span> <span class="n">input_data</span></div>
-
-
-
 <div class="viewcode-block" id="MoveDimLayer">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.MoveDimLayer">[docs]</a>
+<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.vnet3d.MoveDimLayer">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MoveDimLayer</span><span class="p">(</span><span class="n">Module</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Layer to move a dimension of a tensor.</span>
 
@@ -989,7 +929,7 @@ document.write(`
         <span class="bp">self</span><span class="o">.</span><span class="n">dest_dim</span> <span class="o">=</span> <span class="n">dest_dim</span>
 
 <div class="viewcode-block" id="MoveDimLayer.forward">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.MoveDimLayer.forward">[docs]</a>
+<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.vnet3d.MoveDimLayer.forward">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Forward pass of the MoveDimLayer.</span>
 
@@ -1009,7 +949,7 @@ document.write(`
 
 
 <div class="viewcode-block" id="ChannelSum">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.ChannelSum">[docs]</a>
+<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.vnet3d.ChannelSum">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ChannelSum</span><span class="p">(</span><span class="n">Module</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Layer to sum over the channel dimension."""</span>
 
@@ -1017,7 +957,7 @@ document.write(`
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
 
 <div class="viewcode-block" id="ChannelSum.forward">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.ChannelSum.forward">[docs]</a>
+<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.vnet3d.ChannelSum.forward">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inputs</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Forward pass of the ChannelSum layer.</span>
 
@@ -1037,7 +977,7 @@ document.write(`
 
 
 <div class="viewcode-block" id="Add">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.Add">[docs]</a>
+<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.vnet3d.Add">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Add</span><span class="p">(</span><span class="n">Module</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Layer to add two tensors."""</span>
 
@@ -1045,7 +985,7 @@ document.write(`
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
 
 <div class="viewcode-block" id="Add.forward">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.Add.forward">[docs]</a>
+<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.vnet3d.Add.forward">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">passed</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Forward pass of the Add layer.</span>
 
@@ -1067,7 +1007,7 @@ document.write(`
 
 
 <div class="viewcode-block" id="Block">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.Block">[docs]</a>
+<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.vnet3d.Block">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Block</span><span class="p">(</span><span class="n">Module</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Building block for the EVAC+ model.</span>
 
@@ -1142,7 +1082,7 @@ document.write(`
         <span class="bp">self</span><span class="o">.</span><span class="n">add</span> <span class="o">=</span> <span class="n">Add</span><span class="p">()</span>
 
 <div class="viewcode-block" id="Block.forward">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.Block.forward">[docs]</a>
+<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.vnet3d.Block.forward">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">input</span><span class="p">,</span> <span class="n">passed</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Forward pass of the Block.</span>
 
@@ -1177,7 +1117,7 @@ document.write(`
 
 
 <div class="viewcode-block" id="Model">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.Model">[docs]</a>
+<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.vnet3d.Model">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Model</span><span class="p">(</span><span class="n">Module</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""The Model class for the EVAC+ architecture.</span>
 
@@ -1191,7 +1131,6 @@ document.write(`
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">model_scale</span><span class="o">=</span><span class="mi">16</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
 
-        <span class="c1"># Block structure</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">block1</span> <span class="o">=</span> <span class="n">Block</span><span class="p">(</span>
             <span class="mi">1</span><span class="p">,</span> <span class="n">model_scale</span><span class="p">,</span> <span class="n">kernel_size</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">strides</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">padding</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">drop_r</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">n_layers</span><span class="o">=</span><span class="mi">1</span>
         <span class="p">)</span>
@@ -1234,7 +1173,6 @@ document.write(`
             <span class="n">layer_type</span><span class="o">=</span><span class="s2">"up"</span><span class="p">,</span>
         <span class="p">)</span>
 
-        <span class="c1"># Upsample/decoder blocks</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">up_block1</span> <span class="o">=</span> <span class="n">Block</span><span class="p">(</span>
             <span class="mi">3</span><span class="p">,</span>
             <span class="n">model_scale</span> <span class="o">*</span> <span class="mi">8</span><span class="p">,</span>
@@ -1284,7 +1222,7 @@ document.write(`
         <span class="bp">self</span><span class="o">.</span><span class="n">softmax</span> <span class="o">=</span> <span class="n">Softmax</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Model.forward">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.Model.forward">[docs]</a>
+<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.vnet3d.Model.forward">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inputs</span><span class="p">,</span> <span class="n">raw_input_2</span><span class="p">,</span> <span class="n">raw_input_3</span><span class="p">,</span> <span class="n">raw_input_4</span><span class="p">,</span> <span class="n">raw_input_5</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Forward pass of the EVAC+ model.</span>
 
@@ -1337,240 +1275,6 @@ document.write(`
         <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">pred</span><span class="p">)</span>
 
         <span class="k">return</span> <span class="n">output</span></div>
-</div>
-
-
-
-<div class="viewcode-block" id="EVACPlus">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.EVACPlus">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">EVACPlus</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""This class is intended for the EVAC+ model.</span>
-
-<span class="sd">    The EVAC+ model :footcite:p:`Park2024` is a deep learning neural network for</span>
-<span class="sd">    brain extraction. It uses a V-net architecture combined with</span>
-<span class="sd">    multi-resolution input data, an additional conditional random field (CRF)</span>
-<span class="sd">    recurrent layer and supplementary Dice loss term for this recurrent layer.</span>
-
-<span class="sd">    References</span>
-<span class="sd">    ----------</span>
-<span class="sd">    .. footbibliography::</span>
-<span class="sd">    """</span>
-
-    <span class="nd">@doctest_skip_parser</span>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">use_cuda</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Model initialization</span>
-
-<span class="sd">        The model was pre-trained for usage on</span>
-<span class="sd">        brain extraction of T1 images.</span>
-
-<span class="sd">        This model is designed to take as input</span>
-<span class="sd">        a T1 weighted image.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        verbose : bool, optional</span>
-<span class="sd">            Whether to show information about the processing.</span>
-<span class="sd">        use_cuda : bool, optional</span>
-<span class="sd">            Whether to use GPU for processing.</span>
-<span class="sd">            If False or no CUDA is detected, CPU will be used.</span>
-<span class="sd">        """</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">have_torch</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">torch</span><span class="p">()</span>
-
-        <span class="n">log_level</span> <span class="o">=</span> <span class="s2">"INFO"</span> <span class="k">if</span> <span class="n">verbose</span> <span class="k">else</span> <span class="s2">"CRITICAL"</span>
-        <span class="n">set_logger_level</span><span class="p">(</span><span class="n">log_level</span><span class="p">,</span> <span class="n">logger</span><span class="p">)</span>
-
-        <span class="c1"># EVAC+ network load</span>
-
-        <span class="bp">self</span><span class="o">.</span><span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">init_model</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">use_cuda</span> <span class="ow">and</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">device</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="s2">"cuda"</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">device</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="s2">"cpu"</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">fetch_default_weights</span><span class="p">()</span>
-
-<div class="viewcode-block" id="EVACPlus.init_model">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.EVACPlus.init_model">[docs]</a>
-    <span class="nd">@warning_for_keywords</span><span class="p">(</span><span class="n">from_version</span><span class="o">=</span><span class="s2">"1.13.0"</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">init_model</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">model_scale</span><span class="o">=</span><span class="mi">16</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Initialize the EVAC+ model.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        model_scale : int, optional</span>
-<span class="sd">            The scale of the model.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        Model</span>
-<span class="sd">            Initialized EVAC+ model.</span>
-<span class="sd">        """</span>
-        <span class="k">return</span> <span class="n">Model</span><span class="p">(</span><span class="n">model_scale</span><span class="o">=</span><span class="n">model_scale</span><span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="EVACPlus.fetch_default_weights">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.EVACPlus.fetch_default_weights">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">fetch_default_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Load the model pre-training weights to use for the fitting.</span>
-<span class="sd">        While the user can load different weights, the function</span>
-<span class="sd">        is mainly intended for the class function 'predict'.</span>
-<span class="sd">        """</span>
-        <span class="n">fetch_model_weights_path</span> <span class="o">=</span> <span class="n">get_fnames</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"evac_default_torch_weights"</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">load_model_weights</span><span class="p">(</span><span class="n">fetch_model_weights_path</span><span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="EVACPlus.load_model_weights">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.EVACPlus.load_model_weights">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">load_model_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weights_path</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Load the custom pre-training weights to use for the fitting.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        weights_path : str</span>
-<span class="sd">            Path to the file containing the weights (pth, saved by Pytorch)</span>
-<span class="sd">        """</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span>
-                <span class="n">torch</span><span class="o">.</span><span class="n">load</span><span class="p">(</span>
-                    <span class="n">weights_path</span><span class="p">,</span>
-                    <span class="n">weights_only</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-                    <span class="n">map_location</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">,</span>
-                <span class="p">)</span>
-            <span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
-        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">"Expected input for the provided model weights </span><span class="se">\</span>
-<span class="s2">                             do not match the declared model"</span>
-            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span></div>
-
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">__predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x_test</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Internal prediction function</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        x_test : list of np.ndarray</span>
-<span class="sd">            Image should match the required shape of the model.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        np.ndarray (batch, ...)</span>
-<span class="sd">            Predicted brain mask</span>
-<span class="sd">        """</span>
-        <span class="k">return</span> <span class="n">run_torch_model</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">,</span> <span class="o">*</span><span class="n">x_test</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span>
-
-<div class="viewcode-block" id="EVACPlus.predict">
-<a class="viewcode-back" href="../../../../reference/dipy.nn.html#dipy.nn.torch.evac.EVACPlus.predict">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">T1</span><span class="p">,</span>
-        <span class="n">affine</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">batch_size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-        <span class="n">return_prob</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-        <span class="n">finalize_mask</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-    <span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Wrapper function to facilitate prediction of larger dataset.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        T1 : np.ndarray or list of np.ndarray</span>
-<span class="sd">            For a single image, input should be a 3D array.</span>
-<span class="sd">            If multiple images, it should be a a list or tuple.</span>
-<span class="sd">        affine : np.ndarray (4, 4) or (batch, 4, 4)</span>
-<span class="sd">            or list of np.ndarrays with len of batch</span>
-<span class="sd">            Affine matrix for the T1 image. Should have</span>
-<span class="sd">            batch dimension if T1 has one.</span>
-<span class="sd">        batch_size : int, optional</span>
-<span class="sd">            Number of images per prediction pass. Only available if data</span>
-<span class="sd">            is provided with a batch dimension.</span>
-<span class="sd">            Consider lowering it if you get an out of memory error.</span>
-<span class="sd">            Increase it if you want it to be faster and have a lot of data.</span>
-<span class="sd">            If None, batch_size will be set to 1 if the provided image</span>
-<span class="sd">            has a batch dimension.</span>
-<span class="sd">        return_prob : bool, optional</span>
-<span class="sd">            Whether to return the probability map instead of a</span>
-<span class="sd">            binary mask. Useful for testing.</span>
-<span class="sd">        finalize_mask : bool, optional</span>
-<span class="sd">            Whether to remove potential holes or islands.</span>
-<span class="sd">            Useful for solving minor errors.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        pred_output : np.ndarray (...) or (batch, ...)</span>
-<span class="sd">            Predicted brain mask</span>
-
-<span class="sd">        affine : np.ndarray (...) or (batch, ...)</span>
-<span class="sd">            affine matrix of mask</span>
-<span class="sd">            only if return_affine is True</span>
-<span class="sd">        """</span>
-        <span class="n">affine</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">affine</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">T1</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
-            <span class="n">dim</span> <span class="o">=</span> <span class="mi">4</span>
-            <span class="n">T1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">T1</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">T1</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
-            <span class="n">dim</span> <span class="o">=</span> <span class="mi">3</span>
-            <span class="k">if</span> <span class="n">batch_size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
-                    <span class="s2">"Batch size specified, but not used due to the input not having "</span>
-                    <span class="s2">"a batch dimension"</span>
-                <span class="p">)</span>
-
-            <span class="n">T1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">T1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-            <span class="n">affine</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">affine</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">"T1 data should be a np.ndarray of dimension 3 or a list/tuple of it"</span>
-            <span class="p">)</span>
-        <span class="k">if</span> <span class="n">batch_size</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">batch_size</span> <span class="o">=</span> <span class="mi">1</span>
-
-        <span class="n">input_data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">T1</span><span class="p">)))</span>
-        <span class="n">params_list</span> <span class="o">=</span> <span class="p">[]</span>
-
-        <span class="c1"># Normalize the data.</span>
-        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">T1_img</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">T1</span><span class="p">):</span>
-            <span class="n">t_img</span><span class="p">,</span> <span class="n">params</span> <span class="o">=</span> <span class="n">transform_img</span><span class="p">(</span>
-                <span class="n">T1_img</span><span class="p">,</span>
-                <span class="n">affine</span><span class="p">[</span><span class="n">i</span><span class="p">],</span>
-                <span class="n">target_voxsize</span><span class="o">=</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">),</span>
-                <span class="n">final_size</span><span class="o">=</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">),</span>
-                <span class="n">order</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="n">min_v</span><span class="p">,</span> <span class="n">max_v</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">percentile</span><span class="p">(</span><span class="n">t_img</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">99.5</span><span class="p">))</span>
-            <span class="n">t_img</span> <span class="o">=</span> <span class="n">normalize</span><span class="p">(</span><span class="n">t_img</span><span class="p">,</span> <span class="n">min_v</span><span class="o">=</span><span class="n">min_v</span><span class="p">,</span> <span class="n">max_v</span><span class="o">=</span><span class="n">max_v</span><span class="p">,</span> <span class="n">new_min</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">new_max</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-            <span class="n">input_data</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">t_img</span>
-            <span class="n">params_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
-        <span class="c1"># Prediction stage</span>
-        <span class="n">prediction</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">T1</span><span class="p">),</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">batch_idx</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">batch_size</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">T1</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">):</span>
-            <span class="n">batch</span> <span class="o">=</span> <span class="n">input_data</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">batch_idx</span> <span class="o">-</span> <span class="n">batch_size</span> <span class="p">:</span> <span class="n">batch_idx</span><span class="p">]</span>
-            <span class="n">temp_input</span> <span class="o">=</span> <span class="n">prepare_img</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span>
-            <span class="n">temp_pred</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__predict</span><span class="p">(</span><span class="n">temp_input</span><span class="p">)</span>
-            <span class="n">prediction</span><span class="p">[:</span><span class="n">batch_idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">temp_pred</span>
-        <span class="n">remainder</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mod</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">T1</span><span class="p">),</span> <span class="n">batch_size</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">remainder</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="n">temp_input</span> <span class="o">=</span> <span class="n">prepare_img</span><span class="p">(</span><span class="n">input_data</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="o">-</span><span class="n">remainder</span><span class="p">:])</span>
-            <span class="n">temp_pred</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__predict</span><span class="p">(</span><span class="n">temp_input</span><span class="p">)</span>
-            <span class="n">prediction</span><span class="p">[</span><span class="o">-</span><span class="n">remainder</span><span class="p">:]</span> <span class="o">=</span> <span class="n">temp_pred</span>
-
-        <span class="n">output_mask</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">T1</span><span class="p">)):</span>
-            <span class="n">output</span> <span class="o">=</span> <span class="n">recover_img</span><span class="p">(</span><span class="n">prediction</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">params_list</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">return_prob</span><span class="p">:</span>
-                <span class="n">output</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">output</span> <span class="o">&gt;=</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">finalize_mask</span><span class="p">:</span>
-                    <span class="n">output</span> <span class="o">=</span> <span class="n">remove_holes_and_islands</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="n">slice_wise</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-            <span class="n">output_mask</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">dim</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
-            <span class="n">output_mask</span> <span class="o">=</span> <span class="n">output_mask</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-
-        <span class="n">output_mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">output_mask</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">output_mask</span></div>
 </div>
 
 </pre></div>

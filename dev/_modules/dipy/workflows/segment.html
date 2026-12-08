@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.segment &#8212; dipy 1.13.0.dev0+git20261208.7960972 documentation</title>
+    <title>dipy.workflows.segment &#8212; dipy 1.13.0.dev0+git20261208.233bb8c documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=9c2c73c4"></script>
+    <script src="../../../_static/documentation_options.js?v=9d7e593b"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -895,6 +895,7 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_nifti</span><span class="p">,</span> <span class="n">save_nifti</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.stateful_tractogram</span><span class="w"> </span><span class="kn">import</span> <span class="n">Space</span><span class="p">,</span> <span class="n">StatefulTractogram</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.streamline</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_tractogram</span><span class="p">,</span> <span class="n">save_tractogram</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.evac</span><span class="w"> </span><span class="kn">import</span> <span class="n">EVACPlus</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.mindgrab</span><span class="w"> </span><span class="kn">import</span> <span class="n">MindGrab</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.synthseg</span><span class="w"> </span><span class="kn">import</span> <span class="n">SynthSeg</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.torch.synthseg</span><span class="w"> </span><span class="kn">import</span> <span class="n">have_torch</span>
@@ -1624,18 +1625,22 @@ document.write(`
 <span class="sd">            Save the masked volume in addition to the mask.</span>
 <span class="sd">        use_cuda : bool, optional</span>
 <span class="sd">            Use CUDA for GPU acceleration. Used only for 'evac', 'synthseg'</span>
-<span class="sd">            and 'mindgrab' methods. For 'mindgrab', same as ``device='cuda'``.</span>
+<span class="sd">            and 'mindgrab' methods. For 'evac' and 'mindgrab', same as</span>
+<span class="sd">            ``device='cuda'``, and ``device`` is then ignored.</span>
 <span class="sd">        device : string, optional</span>
-<span class="sd">            Where to run 'mindgrab': 'auto', 'cpu', 'webgpu' or 'cuda'. 'auto'</span>
-<span class="sd">            uses any GPU through WebGPU if the wgpu package is installed,</span>
-<span class="sd">            otherwise CUDA if PyTorch finds an NVIDIA GPU, otherwise the CPU.</span>
-<span class="sd">            Used only for 'mindgrab' method.</span>
+<span class="sd">            Where to run 'evac' and 'mindgrab': 'auto', 'cpu' or 'cuda', and</span>
+<span class="sd">            'webgpu' for 'mindgrab'. 'auto' uses CUDA if PyTorch finds an</span>
+<span class="sd">            NVIDIA GPU, otherwise the CPU, which needs no deep learning</span>
+<span class="sd">            framework. For 'mindgrab', 'auto' first tries any GPU through</span>
+<span class="sd">            WebGPU if the wgpu package is installed. Used only for 'evac' and</span>
+<span class="sd">            'mindgrab' methods.</span>
 <span class="sd">        num_threads : int, optional</span>
 <span class="sd">            Number of threads to use on the CPU. If None, the value of the</span>
 <span class="sd">            ``OMP_NUM_THREADS`` environment variable is used if set, otherwise</span>
 <span class="sd">            all available cores. If &lt; 0, the maximal number of threads minus</span>
 <span class="sd">            $|num_threads + 1|$ is used (enter -1 to use as many threads as</span>
-<span class="sd">            possible). 0 raises an error. Used only for 'mindgrab' method.</span>
+<span class="sd">            possible). 0 raises an error. Used only for 'evac' and 'mindgrab'</span>
+<span class="sd">            methods.</span>
 <span class="sd">        out_dir : string or Path, optional</span>
 <span class="sd">            Output directory.</span>
 <span class="sd">        out_mask : string, optional</span>
@@ -1685,9 +1690,9 @@ document.write(`
 
         <span class="k">elif</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"evac"</span><span class="p">:</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Loading EVACPlus model..."</span><span class="p">)</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.evac</span><span class="w"> </span><span class="kn">import</span> <span class="n">EVACPlus</span>
-
-            <span class="n">predict_mask</span> <span class="o">=</span> <span class="n">EVACPlus</span><span class="p">(</span><span class="n">use_cuda</span><span class="o">=</span><span class="n">use_cuda</span><span class="p">)</span><span class="o">.</span><span class="n">predict</span>
+            <span class="n">predict_mask</span> <span class="o">=</span> <span class="n">EVACPlus</span><span class="p">(</span>
+                <span class="n">device</span><span class="o">=</span><span class="s2">"cuda"</span> <span class="k">if</span> <span class="n">use_cuda</span> <span class="k">else</span> <span class="n">device</span><span class="p">,</span> <span class="n">num_threads</span><span class="o">=</span><span class="n">num_threads</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">predict</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"EVACPlus model loaded."</span><span class="p">)</span>
 
         <span class="k">elif</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"synthseg"</span><span class="p">:</span>
