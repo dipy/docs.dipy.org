@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.denoise &#8212; dipy 1.13.0.dev0+git20261207.e7c3904 documentation</title>
+    <title>dipy.workflows.denoise &#8212; dipy 1.13.0.dev0+git20261208.e43cb7d documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=b49e2999"></script>
+    <script src="../../../_static/documentation_options.js?v=3f0da95a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -900,7 +900,8 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_nifti</span><span class="p">,</span> <span class="n">save_nifti</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.segment.threshold</span><span class="w"> </span><span class="kn">import</span> <span class="n">otsu</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.multi_io</span><span class="w"> </span><span class="kn">import</span> <span class="n">_resolve_path_or_pattern</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.multi_io</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_matching_files</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_mask</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.workflow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Workflow</span>
 
 <span class="n">DENOISING_METHODS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"patch2self"</span><span class="p">,</span> <span class="s2">"mppca"</span><span class="p">,</span> <span class="s2">"nlmeans"</span><span class="p">)</span>
@@ -1017,6 +1018,7 @@ document.write(`
         <span class="n">input_files</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">bvalues_files</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">mask_files</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">method</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span>
         <span class="n">b0_threshold</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>
         <span class="n">min_volumes</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
@@ -1029,6 +1031,7 @@ document.write(`
         <span class="n">sigma</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
         <span class="n">block_radius</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
         <span class="n">rician</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">num_threads</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">out_dir</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
         <span class="n">out_denoised</span><span class="o">=</span><span class="s2">"dwi_denoised.nii.gz"</span><span class="p">,</span>
     <span class="p">):</span>
@@ -1061,6 +1064,9 @@ document.write(`
 <span class="sd">            'patch2self' and used by 'auto' to separate b0 volumes from</span>
 <span class="sd">            diffusion-weighted ones. Without it, 'auto' treats every volume</span>
 <span class="sd">            as diffusion-weighted.</span>
+<span class="sd">        mask_files : variable string or Path, optional</span>
+<span class="sd">            Path to the brain masks, one per input volume. Voxels outside the</span>
+<span class="sd">            mask keep their original values.</span>
 <span class="sd">        method : string, optional</span>
 <span class="sd">            Denoising method: 'auto', 'patch2self', 'mppca' or 'nlmeans'.</span>
 <span class="sd">            Any value other than 'auto' forces that method and the</span>
@@ -1096,6 +1102,10 @@ document.write(`
 <span class="sd">            'nlmeans' only. Block size is ``2 x block_radius + 1``.</span>
 <span class="sd">        rician : bool, optional</span>
 <span class="sd">            'nlmeans' only. Assume Rician rather than Gaussian noise.</span>
+<span class="sd">        num_threads : int, optional</span>
+<span class="sd">            'mppca' and 'nlmeans' only. Number of OpenMP threads</span>
+<span class="sd">            to use for parallel processing. If None, uses all available CPU</span>
+<span class="sd">            threads. Set to 1 to disable parallel processing.</span>
 <span class="sd">        out_dir : string or Path, optional</span>
 <span class="sd">            Output directory.</span>
 <span class="sd">        out_denoised : string, optional</span>
@@ -1114,31 +1124,15 @@ document.write(`
             <span class="p">)</span>
             <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
 
-        <span class="k">if</span> <span class="n">bvalues_files</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">bvalues_files</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
-                <span class="n">bvalues_files</span> <span class="o">=</span> <span class="p">[</span><span class="n">bvalues_files</span><span class="p">]</span>
-            <span class="n">resolved_bvals</span> <span class="o">=</span> <span class="p">[]</span>
-            <span class="k">for</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="n">bvalues_files</span><span class="p">:</span>
-                <span class="n">matches</span> <span class="o">=</span> <span class="n">_resolve_path_or_pattern</span><span class="p">(</span><span class="n">pattern</span><span class="p">)</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">matches</span><span class="p">:</span>
-                    <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"b-values file not found: </span><span class="si">{</span><span class="n">pattern</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-                    <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-                <span class="n">resolved_bvals</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">matches</span><span class="p">)</span>
-            <span class="n">bvalues_files</span> <span class="o">=</span> <span class="n">resolved_bvals</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">patch_radius</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">patch_radius</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">patch_radius</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">patch_radius</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
 
         <span class="n">io_it</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_io_iterator</span><span class="p">()</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="n">bvalues_files</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="n">io_it</span>
-            <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">bvalues_files</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">io_it</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-        <span class="p">):</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">bvalues_files</span><span class="p">)</span><span class="si">}</span><span class="s2"> b-values files for "</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">io_it</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2"> input volumes."</span>
-            <span class="p">)</span>
-            <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">n_inputs</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">io_it</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">io_it</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">bvalues_files</span> <span class="o">=</span> <span class="n">resolve_matching_files</span><span class="p">(</span>
+            <span class="n">bvalues_files</span><span class="p">,</span> <span class="n">n_inputs</span><span class="o">=</span><span class="n">n_inputs</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"b-values"</span>
+        <span class="p">)</span>
+        <span class="n">mask_files</span> <span class="o">=</span> <span class="n">resolve_matching_files</span><span class="p">(</span><span class="n">mask_files</span><span class="p">,</span> <span class="n">n_inputs</span><span class="o">=</span><span class="n">n_inputs</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"mask"</span><span class="p">)</span>
 
         <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="p">(</span><span class="n">fpath</span><span class="p">,</span> <span class="n">odenoised</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">io_it</span><span class="p">):</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_skip</span><span class="p">:</span>
@@ -1160,6 +1154,7 @@ document.write(`
                     <span class="p">)</span>
                     <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
                 <span class="n">b0s_mask</span> <span class="o">=</span> <span class="n">bvals</span> <span class="o">&lt;=</span> <span class="n">b0_threshold</span>
+            <span class="n">mask</span> <span class="o">=</span> <span class="n">load_mask</span><span class="p">(</span><span class="n">mask_files</span><span class="p">,</span> <span class="n">idx</span><span class="o">=</span><span class="n">idx</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
 
             <span class="n">chosen</span> <span class="o">=</span> <span class="n">method</span>
             <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"auto"</span><span class="p">:</span>
@@ -1200,7 +1195,9 @@ document.write(`
                     <span class="o">**</span><span class="n">extra_args</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="k">elif</span> <span class="n">chosen</span> <span class="o">==</span> <span class="s2">"mppca"</span><span class="p">:</span>
-                <span class="n">denoised_data</span> <span class="o">=</span> <span class="n">mppca</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">patch_radius</span><span class="o">=</span><span class="n">patch_radius</span><span class="p">)</span>
+                <span class="n">denoised_data</span> <span class="o">=</span> <span class="n">mppca</span><span class="p">(</span>
+                    <span class="n">data</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="n">mask</span><span class="p">,</span> <span class="n">patch_radius</span><span class="o">=</span><span class="n">patch_radius</span><span class="p">,</span> <span class="n">num_threads</span><span class="o">=</span><span class="n">num_threads</span>
+                <span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">sigma_used</span> <span class="o">=</span> <span class="n">sigma</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">sigma_used</span><span class="p">:</span>
@@ -1210,11 +1207,15 @@ document.write(`
                 <span class="n">denoised_data</span> <span class="o">=</span> <span class="n">nlmeans</span><span class="p">(</span>
                     <span class="n">data</span><span class="p">,</span>
                     <span class="n">sigma</span><span class="o">=</span><span class="n">sigma_used</span><span class="p">,</span>
+                    <span class="n">mask</span><span class="o">=</span><span class="n">mask</span><span class="p">,</span>
                     <span class="n">patch_radius</span><span class="o">=</span><span class="n">patch_radius</span><span class="p">,</span>
                     <span class="n">block_radius</span><span class="o">=</span><span class="n">block_radius</span><span class="p">,</span>
                     <span class="n">rician</span><span class="o">=</span><span class="n">rician</span><span class="p">,</span>
+                    <span class="n">num_threads</span><span class="o">=</span><span class="n">num_threads</span><span class="p">,</span>
                 <span class="p">)</span>
 
+            <span class="k">if</span> <span class="n">mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">denoised_data</span><span class="p">[</span><span class="o">~</span><span class="n">mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="o">~</span><span class="n">mask</span><span class="p">]</span>
             <span class="n">save_nifti</span><span class="p">(</span><span class="n">odenoised</span><span class="p">,</span> <span class="n">denoised_data</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">hdr</span><span class="o">=</span><span class="n">image</span><span class="o">.</span><span class="n">header</span><span class="p">)</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Denoised volume saved as </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">odenoised</span><span class="p">)</span></div>
 </div>
@@ -1453,6 +1454,8 @@ document.write(`
         <span class="n">patch_radius</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
         <span class="n">pca_method</span><span class="o">=</span><span class="s2">"eig"</span><span class="p">,</span>
         <span class="n">tau_factor</span><span class="o">=</span><span class="mf">2.3</span><span class="p">,</span>
+        <span class="n">mask_files</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">num_threads</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">out_dir</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
         <span class="n">out_denoised</span><span class="o">=</span><span class="s2">"dwi_lpca.nii.gz"</span><span class="p">,</span>
     <span class="p">):</span>
@@ -1502,6 +1505,12 @@ document.write(`
 <span class="sd">            noise standard deviation and the threshold $\tau$. If</span>
 <span class="sd">            $\tau_{factor}$ is set to None, it will be automatically calculated</span>
 <span class="sd">            using the Marcenko-Pastur distribution :footcite:p`Veraart2016b`.</span>
+<span class="sd">        mask_files : variable string or Path, optional</span>
+<span class="sd">            Path to the brain masks, one per input volume. Voxels outside the</span>
+<span class="sd">            mask keep their original values.</span>
+<span class="sd">        num_threads : int, optional</span>
+<span class="sd">            Number of OpenMP threads to use for parallel processing. If None,</span>
+<span class="sd">            uses all available CPU threads. Set to 1 to disable parallel processing.</span>
 <span class="sd">        out_dir : string or Path, optional</span>
 <span class="sd">            Output directory.</span>
 <span class="sd">        out_denoised : string, optional</span>
@@ -1515,9 +1524,13 @@ document.write(`
         <span class="n">io_it</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_io_iterator</span><span class="p">()</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">patch_radius</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">patch_radius</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">patch_radius</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">patch_radius</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-        <span class="k">for</span> <span class="n">dwi</span><span class="p">,</span> <span class="n">bval</span><span class="p">,</span> <span class="n">bvec</span><span class="p">,</span> <span class="n">odenoised</span> <span class="ow">in</span> <span class="n">io_it</span><span class="p">:</span>
+        <span class="n">mask_files</span> <span class="o">=</span> <span class="n">resolve_matching_files</span><span class="p">(</span>
+            <span class="n">mask_files</span><span class="p">,</span> <span class="n">n_inputs</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">io_it</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">io_it</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"mask"</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="p">(</span><span class="n">dwi</span><span class="p">,</span> <span class="n">bval</span><span class="p">,</span> <span class="n">bvec</span><span class="p">,</span> <span class="n">odenoised</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">io_it</span><span class="p">):</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Denoising </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">dwi</span><span class="p">)</span>
             <span class="n">data</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">image</span> <span class="o">=</span> <span class="n">load_nifti</span><span class="p">(</span><span class="n">dwi</span><span class="p">,</span> <span class="n">return_img</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">mask</span> <span class="o">=</span> <span class="n">load_mask</span><span class="p">(</span><span class="n">mask_files</span><span class="p">,</span> <span class="n">idx</span><span class="o">=</span><span class="n">idx</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
 
             <span class="n">sigma_used</span> <span class="o">=</span> <span class="n">sigma</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">sigma</span><span class="p">:</span>
@@ -1532,10 +1545,14 @@ document.write(`
             <span class="n">denoised_data</span> <span class="o">=</span> <span class="n">localpca</span><span class="p">(</span>
                 <span class="n">data</span><span class="p">,</span>
                 <span class="n">sigma</span><span class="o">=</span><span class="n">sigma_used</span><span class="p">,</span>
+                <span class="n">mask</span><span class="o">=</span><span class="n">mask</span><span class="p">,</span>
                 <span class="n">patch_radius</span><span class="o">=</span><span class="n">patch_radius</span><span class="p">,</span>
                 <span class="n">pca_method</span><span class="o">=</span><span class="n">pca_method</span><span class="p">,</span>
                 <span class="n">tau_factor</span><span class="o">=</span><span class="n">tau_factor</span><span class="p">,</span>
+                <span class="n">num_threads</span><span class="o">=</span><span class="n">num_threads</span><span class="p">,</span>
             <span class="p">)</span>
+            <span class="k">if</span> <span class="n">mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">denoised_data</span><span class="p">[</span><span class="o">~</span><span class="n">mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="o">~</span><span class="n">mask</span><span class="p">]</span>
             <span class="n">save_nifti</span><span class="p">(</span><span class="n">odenoised</span><span class="p">,</span> <span class="n">denoised_data</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">hdr</span><span class="o">=</span><span class="n">image</span><span class="o">.</span><span class="n">header</span><span class="p">)</span>
 
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Denoised volume saved as </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">odenoised</span><span class="p">)</span></div>
@@ -1561,6 +1578,8 @@ document.write(`
         <span class="n">patch_radius</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
         <span class="n">pca_method</span><span class="o">=</span><span class="s2">"eig"</span><span class="p">,</span>
         <span class="n">return_sigma</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">mask_files</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">num_threads</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">out_dir</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
         <span class="n">out_denoised</span><span class="o">=</span><span class="s2">"dwi_mppca.nii.gz"</span><span class="p">,</span>
         <span class="n">out_sigma</span><span class="o">=</span><span class="s2">"dwi_sigma.nii.gz"</span><span class="p">,</span>
@@ -1587,6 +1606,12 @@ document.write(`
 <span class="sd">        return_sigma : bool, optional</span>
 <span class="sd">            If true, a noise standard deviation estimate based on the</span>
 <span class="sd">            Marcenko-Pastur distribution is returned :footcite:p:`Veraart2016b`.</span>
+<span class="sd">        mask_files : variable string or Path, optional</span>
+<span class="sd">            Path to the brain masks, one per input volume. Voxels outside the</span>
+<span class="sd">            mask keep their original values and get a zero sigma.</span>
+<span class="sd">        num_threads : int, optional</span>
+<span class="sd">            Number of OpenMP threads to use for parallel processing. If None,</span>
+<span class="sd">            uses all available CPU threads. Set to 1 to disable parallel processing.</span>
 <span class="sd">        out_dir : string or Path, optional</span>
 <span class="sd">            Output directory.</span>
 <span class="sd">        out_denoised : string, optional</span>
@@ -1603,16 +1628,24 @@ document.write(`
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">patch_radius</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">patch_radius</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">patch_radius</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">patch_radius</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
 
-        <span class="k">for</span> <span class="n">dwi</span><span class="p">,</span> <span class="n">odenoised</span><span class="p">,</span> <span class="n">osigma</span> <span class="ow">in</span> <span class="n">io_it</span><span class="p">:</span>
+        <span class="n">mask_files</span> <span class="o">=</span> <span class="n">resolve_matching_files</span><span class="p">(</span>
+            <span class="n">mask_files</span><span class="p">,</span> <span class="n">n_inputs</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">io_it</span><span class="o">.</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">io_it</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"mask"</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="p">(</span><span class="n">dwi</span><span class="p">,</span> <span class="n">odenoised</span><span class="p">,</span> <span class="n">osigma</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">io_it</span><span class="p">):</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Denoising </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">dwi</span><span class="p">)</span>
             <span class="n">data</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">image</span> <span class="o">=</span> <span class="n">load_nifti</span><span class="p">(</span><span class="n">dwi</span><span class="p">,</span> <span class="n">return_img</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">mask</span> <span class="o">=</span> <span class="n">load_mask</span><span class="p">(</span><span class="n">mask_files</span><span class="p">,</span> <span class="n">idx</span><span class="o">=</span><span class="n">idx</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
 
             <span class="n">denoised_data</span><span class="p">,</span> <span class="n">sigma</span> <span class="o">=</span> <span class="n">mppca</span><span class="p">(</span>
                 <span class="n">data</span><span class="p">,</span>
+                <span class="n">mask</span><span class="o">=</span><span class="n">mask</span><span class="p">,</span>
                 <span class="n">patch_radius</span><span class="o">=</span><span class="n">patch_radius</span><span class="p">,</span>
                 <span class="n">pca_method</span><span class="o">=</span><span class="n">pca_method</span><span class="p">,</span>
                 <span class="n">return_sigma</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">num_threads</span><span class="o">=</span><span class="n">num_threads</span><span class="p">,</span>
             <span class="p">)</span>
+            <span class="k">if</span> <span class="n">mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">denoised_data</span><span class="p">[</span><span class="o">~</span><span class="n">mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="o">~</span><span class="n">mask</span><span class="p">]</span>
 
             <span class="n">save_nifti</span><span class="p">(</span><span class="n">odenoised</span><span class="p">,</span> <span class="n">denoised_data</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">hdr</span><span class="o">=</span><span class="n">image</span><span class="o">.</span><span class="n">header</span><span class="p">)</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Denoised volume saved as </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">odenoised</span><span class="p">)</span>

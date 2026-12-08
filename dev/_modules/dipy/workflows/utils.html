@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.utils &#8212; dipy 1.13.0.dev0+git20261207.e7c3904 documentation</title>
+    <title>dipy.workflows.utils &#8212; dipy 1.13.0.dev0+git20261208.e43cb7d documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=b49e2999"></script>
+    <script src="../../../_static/documentation_options.js?v=3f0da95a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -885,7 +885,11 @@ document.write(`
   <h1>Source code for dipy.workflows.utils</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""Module for utility functions."""</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_nifti_data</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.convert</span><span class="w"> </span><span class="kn">import</span> <span class="n">expand_range</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
 
 
 <div class="viewcode-block" id="handle_vol_idx">
@@ -911,6 +915,37 @@ document.write(`
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">vol_idx</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
             <span class="n">vol_idx</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span> <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="n">vol_idx</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">vol_idx</span></div>
+
+
+
+<div class="viewcode-block" id="load_mask">
+<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.utils.load_mask">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">load_mask</span><span class="p">(</span><span class="n">mask_files</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">idx</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Load the mask of one input volume.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    mask_files : list of Path or None</span>
+<span class="sd">        One mask file per input volume.</span>
+<span class="sd">    idx : int</span>
+<span class="sd">        Index of the input volume.</span>
+<span class="sd">    data : ndarray</span>
+<span class="sd">        Input volume.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    ndarray or None</span>
+<span class="sd">        Boolean mask, or None when no mask files are given.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">mask_files</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">load_nifti_data</span><span class="p">(</span><span class="n">mask_files</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">]:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Mask </span><span class="si">{</span><span class="n">mask_files</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span><span class="si">}</span><span class="s2"> has shape </span><span class="si">{</span><span class="n">mask</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, expected </span><span class="si">{</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">mask</span></div>
 
 </pre></div>
 

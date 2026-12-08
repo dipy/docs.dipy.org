@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>API changes &#8212; dipy 1.13.0.dev0+git20261207.e7c3904 documentation</title>
+    <title>API changes &#8212; dipy 1.13.0.dev0+git20261208.e43cb7d documentation</title>
   
   
   
@@ -45,7 +45,7 @@
   
 <link rel="stylesheet" href="_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="_static/documentation_options.js?v=b49e2999"></script>
+    <script src="_static/documentation_options.js?v=3f0da95a"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/sg-tags.js?v=d80f6fa4"></script>
@@ -933,8 +933,31 @@ keeps working and warns until 2.0.0:</p>
 </div>
 </li>
 </ul>
+<p><strong>Denoise</strong></p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">genpca</span></code>, <code class="docutils literal notranslate"><span class="pre">localpca</span></code> and <code class="docutils literal notranslate"><span class="pre">mppca</span></code> take a new <code class="docutils literal notranslate"><span class="pre">num_threads</span></code> keyword. The
+default <code class="docutils literal notranslate"><span class="pre">'eig'</span></code> method on real-valued data runs a multithreaded kernel.</p></li>
+<li><p>With a <code class="docutils literal notranslate"><span class="pre">mask</span></code>, every patch overlapping the mask is processed, so voxels inside
+the mask get the same values as without a mask. Results near the mask border
+differ from previous releases. Any non-zero mask value counts as inside.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">genpca</span></code>, <code class="docutils literal notranslate"><span class="pre">localpca</span></code> and <code class="docutils literal notranslate"><span class="pre">mppca</span></code> raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when <code class="docutils literal notranslate"><span class="pre">mask</span></code>
+does not match the spatial shape of <code class="docutils literal notranslate"><span class="pre">arr</span></code>. Previous releases failed later
+with an <code class="docutils literal notranslate"><span class="pre">IndexError</span></code> or silently used a mask of the wrong shape.</p></li>
+<li><p>The multithreaded kernel computes the eigenvalues with LAPACK routines other
+than those behind <code class="docutils literal notranslate"><span class="pre">scipy.linalg.eigh</span></code>, so denoised values and estimated
+noise differ from previous releases by floating-point round-off. Negative
+eigenvalues, which are round-off, are treated as zeros when estimating the
+noise variance.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">threadpoolctl&gt;=3.5.0</span></code> is a new required dependency. It limits BLAS to one
+thread inside the multithreaded kernel.</p></li>
+</ul>
 <p><strong>Workflows</strong></p>
 <ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">dipy_denoise_mppca</span></code>, <code class="docutils literal notranslate"><span class="pre">dipy_denoise_lpca</span></code> and <code class="docutils literal notranslate"><span class="pre">dipy_denoise</span></code> take
+<code class="docutils literal notranslate"><span class="pre">--mask_files</span></code> and <code class="docutils literal notranslate"><span class="pre">--num_threads</span></code>. Voxels outside the mask keep their
+original values. The workflow exits with an error when the number of mask
+files differs from the number of input volumes, or when a mask does not match
+the spatial shape of its input volume.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">dipy_reslice</span></code> (<code class="docutils literal notranslate"><span class="pre">ResliceFlow</span></code>) changed how it picks the voxel size when
 <code class="docutils literal notranslate"><span class="pre">--new_vox_size</span></code> is not given. The old rule interpolated between the two
 largest voxel edges and halved any result above 2 mm, which could upsample
