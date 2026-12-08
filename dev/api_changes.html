@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>API changes &#8212; dipy 1.13.0.dev0+git20261208.e43cb7d documentation</title>
+    <title>API changes &#8212; dipy 1.13.0.dev0+git20261208.7960972 documentation</title>
   
   
   
@@ -45,7 +45,7 @@
   
 <link rel="stylesheet" href="_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="_static/documentation_options.js?v=3f0da95a"></script>
+    <script src="_static/documentation_options.js?v=9c2c73c4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/sg-tags.js?v=d80f6fa4"></script>
@@ -997,6 +997,35 @@ overwrite check now looks at the tractogram it really writes,
 extension-less name, so an existing output was overwritten without
 <code class="docutils literal notranslate"><span class="pre">--force</span></code>.</p>
 </li>
+<li><p><code class="docutils literal notranslate"><span class="pre">dipy_lmm</span></code> (<code class="docutils literal notranslate"><span class="pre">LinearMixedModelsFlow</span></code>) no longer uses <code class="docutils literal notranslate"><span class="pre">statsmodels</span></code>. The
+model <code class="docutils literal notranslate"><span class="pre">metric</span> <span class="pre">~</span> <span class="pre">group</span> <span class="pre">+</span> <span class="pre">(1</span> <span class="pre">|</span> <span class="pre">subject)</span></code> is now fitted by
+<code class="docutils literal notranslate"><span class="pre">dipy.stats.analysis.lmm_group_pvalues</span></code>, a REML solver that converges further
+than the default <code class="docutils literal notranslate"><span class="pre">statsmodels</span></code> <code class="docutils literal notranslate"><span class="pre">MixedLM.fit()</span></code>, so the saved p-values change
+slightly (up to 0.4 in -log10 p on flat likelihoods). It raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
+when a disk has fewer than two subjects in either group, where <code class="docutils literal notranslate"><span class="pre">statsmodels</span></code>
+returned 0 or NaN. Points with a NaN value are still dropped. A disk where
+the metric has no residual variance (e.g. a constant metric) gets a NaN
+p-value, and the other disks are still fitted. When the subject variance is estimated at zero and the joint Hessian is not positive
+definite, the standard error of the group effect comes from the fixed
+effects alone: <code class="docutils literal notranslate"><span class="pre">statsmodels</span></code> could return p-values such as 1e-40 there.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">dipy_BS</span></code> (<code class="docutils literal notranslate"><span class="pre">BundleShapeAnalysis</span></code>) clusters each bundle once. Its matrices
+are exactly symmetric, with a diagonal of 1 for non-empty bundles and rows and
+columns of 0 for empty bundles, and they are no longer recomputed with a new
+random clustering for every pair.</p></li>
+<li><p>HDF5 files written by <code class="docutils literal notranslate"><span class="pre">dipy_ba</span></code> (<code class="docutils literal notranslate"><span class="pre">save_buan_profiles_hdf5</span></code>) have no
+PyTables column indexes and use zlib level 1 compression. <code class="docutils literal notranslate"><span class="pre">where=</span></code> queries
+still work.</p></li>
+</ul>
+<p><strong>Stats</strong></p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">dipy.stats.analysis.buan_profile</span></code> takes a new keyword-only <code class="docutils literal notranslate"><span class="pre">assignment</span></code>
+argument: the <code class="docutils literal notranslate"><span class="pre">(dist,</span> <span class="pre">indx)</span></code> output of <code class="docutils literal notranslate"><span class="pre">assignment_map</span></code>, to reuse the same
+assignment for several metrics. Without it, the assignment is computed as
+before.</p></li>
+<li><p>New <code class="docutils literal notranslate"><span class="pre">dipy.stats.analysis.lmm_group_pvalues</span></code> and
+<code class="docutils literal notranslate"><span class="pre">dipy.segment.bundles.bundle_shape_similarity_matrix</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">dipy.segment.bundles.check_range</span></code> takes <code class="docutils literal notranslate"><span class="pre">gt</span></code> and <code class="docutils literal notranslate"><span class="pre">lt</span></code> as keyword-only
+arguments. Passing them positionally keeps working and warns until 2.0.0.</p></li>
 </ul>
 <p><strong>Reconstruction</strong></p>
 <ul>

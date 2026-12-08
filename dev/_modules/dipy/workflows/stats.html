@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.stats &#8212; dipy 1.13.0.dev0+git20261208.e43cb7d documentation</title>
+    <title>dipy.workflows.stats &#8212; dipy 1.13.0.dev0+git20261208.7960972 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=3f0da95a"></script>
+    <script src="../../../_static/documentation_options.js?v=9c2c73c4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -888,7 +888,7 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">time</span><span class="w"> </span><span class="kn">import</span> <span class="n">time</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">SimpleNamespace</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scipy.ndimage</span><span class="w"> </span><span class="kn">import</span> <span class="n">binary_dilation</span>
@@ -899,12 +899,13 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.peaks</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_pam</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.streamline</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_tractogram</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.dti</span><span class="w"> </span><span class="kn">import</span> <span class="n">TensorModel</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.segment.bundles</span><span class="w"> </span><span class="kn">import</span> <span class="n">bundle_shape_similarity</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.segment.bundles</span><span class="w"> </span><span class="kn">import</span> <span class="n">bundle_shape_similarity_matrix</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.segment.mask</span><span class="w"> </span><span class="kn">import</span> <span class="n">bounding_box</span><span class="p">,</span> <span class="n">segment_from_cfa</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.stats.analysis</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">anatomical_measures</span><span class="p">,</span>
     <span class="n">assignment_map</span><span class="p">,</span>
     <span class="n">buan_profile</span><span class="p">,</span>
+    <span class="n">lmm_group_pvalues</span><span class="p">,</span>
     <span class="n">peak_values</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.tracking.streamline</span><span class="w"> </span><span class="kn">import</span> <span class="n">transform_streamlines</span>
@@ -914,7 +915,6 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.workflow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Workflow</span>
 
 <span class="n">pd</span><span class="p">,</span> <span class="n">have_pd</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optional_package</span><span class="p">(</span><span class="s2">"pandas"</span><span class="p">)</span>
-<span class="n">smf</span><span class="p">,</span> <span class="n">have_smf</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optional_package</span><span class="p">(</span><span class="s2">"statsmodels.formula.api"</span><span class="p">)</span>
 <span class="n">matplt</span><span class="p">,</span> <span class="n">have_matplotlib</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optional_package</span><span class="p">(</span><span class="s2">"matplotlib"</span><span class="p">)</span>
 <span class="n">plt</span><span class="p">,</span> <span class="n">have_plt</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optional_package</span><span class="p">(</span><span class="s2">"matplotlib.pyplot"</span><span class="p">)</span>
 
@@ -1149,6 +1149,11 @@ document.write(`
     <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">org_bd</span><span class="p">)</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">mb</span><span class="p">)</span>
 
+    <span class="n">metric_files_names_dti</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">metric_folder</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.nii.gz"</span><span class="p">))</span>
+    <span class="n">metric_files_names_csa</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">metric_folder</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.pam5"</span><span class="p">))</span>
+    <span class="n">dti_metrics</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">csa_metrics</span> <span class="o">=</span> <span class="kc">None</span>
+
     <span class="k">for</span> <span class="n">io</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
         <span class="n">mbundles</span> <span class="o">=</span> <span class="n">load_tractogram</span><span class="p">(</span>
             <span class="n">mb</span><span class="p">[</span><span class="n">io</span><span class="p">],</span> <span class="n">reference</span><span class="o">=</span><span class="s2">"same"</span><span class="p">,</span> <span class="n">bbox_valid_check</span><span class="o">=</span><span class="kc">False</span>
@@ -1161,15 +1166,16 @@ document.write(`
         <span class="p">)</span><span class="o">.</span><span class="n">streamlines</span>
 
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">orig_bundles</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">5</span><span class="p">:</span>
-            <span class="n">_</span><span class="p">,</span> <span class="n">indx</span> <span class="o">=</span> <span class="n">assignment_map</span><span class="p">(</span><span class="n">bundles</span><span class="p">,</span> <span class="n">mbundles</span><span class="p">,</span> <span class="n">no_disks</span><span class="p">)</span>
-            <span class="n">ind</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">indx</span><span class="p">)</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">ind</span> <span class="o">=</span> <span class="n">assignment_map</span><span class="p">(</span><span class="n">bundles</span><span class="p">,</span> <span class="n">mbundles</span><span class="p">,</span> <span class="n">no_disks</span><span class="p">)</span>
 
-            <span class="n">metric_files_names_dti</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">metric_folder</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.nii.gz"</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">dti_metrics</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">dti_metrics</span> <span class="o">=</span> <span class="p">[</span><span class="n">load_nifti</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">metric_files_names_dti</span><span class="p">]</span>
+                <span class="n">csa_metrics</span> <span class="o">=</span> <span class="p">[</span>
+                    <span class="n">SimpleNamespace</span><span class="p">(</span><span class="n">gfa</span><span class="o">=</span><span class="n">pam</span><span class="o">.</span><span class="n">gfa</span><span class="p">,</span> <span class="n">qa</span><span class="o">=</span><span class="n">pam</span><span class="o">.</span><span class="n">qa</span><span class="p">)</span>
+                    <span class="k">for</span> <span class="n">pam</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">load_pam</span><span class="p">,</span> <span class="n">metric_files_names_csa</span><span class="p">)</span>
+                <span class="p">]</span>
 
-            <span class="n">metric_files_names_csa</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">metric_folder</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.pam5"</span><span class="p">))</span>
-
-            <span class="n">_</span><span class="p">,</span> <span class="n">affine</span> <span class="o">=</span> <span class="n">load_nifti</span><span class="p">(</span><span class="n">metric_files_names_dti</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-
+            <span class="n">affine</span> <span class="o">=</span> <span class="n">dti_metrics</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span>
             <span class="n">affine_r</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">affine</span><span class="p">)</span>
             <span class="n">transformed_orig_bundles</span> <span class="o">=</span> <span class="n">transform_streamlines</span><span class="p">(</span><span class="n">orig_bundles</span><span class="p">,</span> <span class="n">affine_r</span><span class="p">)</span>
 
@@ -1185,7 +1191,7 @@ document.write(`
 
                 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"metric = </span><span class="si">{</span><span class="n">metric_files_names_dti</span><span class="p">[</span><span class="n">mn</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-                <span class="n">metric</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">load_nifti</span><span class="p">(</span><span class="n">metric_files_names_dti</span><span class="p">[</span><span class="n">mn</span><span class="p">])</span>
+                <span class="n">metric</span> <span class="o">=</span> <span class="n">dti_metrics</span><span class="p">[</span><span class="n">mn</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
 
                 <span class="n">anatomical_measures</span><span class="p">(</span>
                     <span class="n">transformed_orig_bundles</span><span class="p">,</span>
@@ -1208,7 +1214,7 @@ document.write(`
                 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"bm = </span><span class="si">{</span><span class="n">bm</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
                 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"metric = </span><span class="si">{</span><span class="n">metric_files_names_csa</span><span class="p">[</span><span class="n">mn</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
                 <span class="n">dt</span> <span class="o">=</span> <span class="p">{}</span>
-                <span class="n">metric</span> <span class="o">=</span> <span class="n">load_pam</span><span class="p">(</span><span class="n">metric_files_names_csa</span><span class="p">[</span><span class="n">mn</span><span class="p">])</span>
+                <span class="n">metric</span> <span class="o">=</span> <span class="n">csa_metrics</span><span class="p">[</span><span class="n">mn</span><span class="p">]</span>
 
                 <span class="n">peak_values</span><span class="p">(</span>
                     <span class="n">transformed_orig_bundles</span><span class="p">,</span>
@@ -1444,7 +1450,16 @@ document.write(`
         <span class="k">if</span> <span class="ow">not</span> <span class="n">org_list</span><span class="p">:</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"No original bundle files found in the specified folder"</span><span class="p">)</span>
             <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-        <span class="n">metric_files</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">metric_folder</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.nii.gz"</span><span class="p">))</span>
+        <span class="n">metrics</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">metric_file</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">metric_folder</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.nii.gz"</span><span class="p">)):</span>
+            <span class="n">metric</span><span class="p">,</span> <span class="n">affine</span> <span class="o">=</span> <span class="n">load_nifti</span><span class="p">(</span><span class="n">metric_file</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">metric</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">3</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Skipping metric </span><span class="si">{</span><span class="n">metric_file</span><span class="si">}</span><span class="s2"> with 4D shape </span><span class="si">{</span><span class="n">metric</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="n">fname</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">metric_file</span><span class="p">)</span><span class="o">.</span><span class="n">stem</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">".nii"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="n">metrics</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">fname</span><span class="p">,</span> <span class="n">metric</span><span class="p">,</span> <span class="n">affine</span><span class="p">))</span>
 
         <span class="n">Path</span><span class="p">(</span><span class="n">out_dir</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
@@ -1459,19 +1474,16 @@ document.write(`
                 <span class="n">org_file</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="s2">"same"</span><span class="p">,</span> <span class="n">bbox_valid_check</span><span class="o">=</span><span class="kc">False</span>
             <span class="p">)</span><span class="o">.</span><span class="n">streamlines</span>
 
+            <span class="n">bname</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">mb_file</span><span class="p">)</span><span class="o">.</span><span class="n">stem</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">orig_bundles</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">5</span><span class="p">:</span>
                 <span class="k">continue</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">mbundles</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">bundles</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Skipping bundle </span><span class="si">{</span><span class="n">bname</span><span class="si">}</span><span class="s2">: empty model or bundle"</span><span class="p">)</span>
+                <span class="k">continue</span>
 
-            <span class="n">bname</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">mb_file</span><span class="p">)</span><span class="o">.</span><span class="n">stem</span>
-            <span class="k">for</span> <span class="n">metric_file</span> <span class="ow">in</span> <span class="n">metric_files</span><span class="p">:</span>
-                <span class="n">metric</span><span class="p">,</span> <span class="n">affine</span> <span class="o">=</span> <span class="n">load_nifti</span><span class="p">(</span><span class="n">metric_file</span><span class="p">)</span>
-                <span class="n">fname</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">metric_file</span><span class="p">)</span><span class="o">.</span><span class="n">stem</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">".nii"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Applying metric </span><span class="si">{</span><span class="n">metric_file</span><span class="si">}</span><span class="s2"> on bundle </span><span class="si">{</span><span class="n">bname</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">metric</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">3</span><span class="p">:</span>
-                    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">"Skipping metric </span><span class="si">{</span><span class="n">metric_file</span><span class="si">}</span><span class="s2"> with 4D shape </span><span class="si">{</span><span class="n">metric</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span>
-                    <span class="p">)</span>
-                    <span class="k">continue</span>
+            <span class="n">assignment</span> <span class="o">=</span> <span class="n">assignment_map</span><span class="p">(</span><span class="n">bundles</span><span class="p">,</span> <span class="n">mbundles</span><span class="p">,</span> <span class="n">no_disks</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">fname</span><span class="p">,</span> <span class="n">metric</span><span class="p">,</span> <span class="n">affine</span> <span class="ow">in</span> <span class="n">metrics</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Applying metric </span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="s2"> on bundle </span><span class="si">{</span><span class="n">bname</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
                 <span class="n">profile</span> <span class="o">=</span> <span class="n">buan_profile</span><span class="p">(</span>
                     <span class="n">mbundles</span><span class="p">,</span>
                     <span class="n">bundles</span><span class="p">,</span>
@@ -1479,6 +1491,7 @@ document.write(`
                     <span class="n">metric</span><span class="p">,</span>
                     <span class="n">affine</span><span class="p">,</span>
                     <span class="n">no_disks</span><span class="o">=</span><span class="n">no_disks</span><span class="p">,</span>
+                    <span class="n">assignment</span><span class="o">=</span><span class="n">assignment</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="n">np</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">out_dir</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">bname</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="s2">_profile.npy"</span><span class="p">,</span> <span class="n">profile</span><span class="p">)</span></div>
 
@@ -1621,24 +1634,14 @@ document.write(`
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">" file name = </span><span class="si">{</span><span class="n">file_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"file path = </span><span class="si">{</span><span class="n">file_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-            <span class="n">pvalues</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">no_disks</span><span class="p">)</span>
-            <span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">)</span>
-            <span class="c1"># run mixed linear model for every disk</span>
-            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">no_disks</span><span class="p">):</span>
-                <span class="n">disk_count</span> <span class="o">=</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span>
-                <span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_hdf</span><span class="p">(</span><span class="n">file_path</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="s2">"disk=disk_count"</span><span class="p">)</span>
-
-                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"read the dataframe for disk number </span><span class="si">{</span><span class="n">disk_count</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-                <span class="c1"># check if data has significant data to perform LMM</span>
-                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">df</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">10</span><span class="p">:</span>
-                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Dataset for Linear Mixed Model is too small"</span><span class="p">)</span>
-
-                <span class="n">criteria</span> <span class="o">=</span> <span class="n">file_name</span> <span class="o">+</span> <span class="s2">" ~ group"</span>
-                <span class="n">md</span> <span class="o">=</span> <span class="n">smf</span><span class="o">.</span><span class="n">mixedlm</span><span class="p">(</span><span class="n">criteria</span><span class="p">,</span> <span class="n">df</span><span class="p">,</span> <span class="n">groups</span><span class="o">=</span><span class="n">df</span><span class="p">[</span><span class="s2">"subject"</span><span class="p">])</span>
-
-                <span class="n">mdf</span> <span class="o">=</span> <span class="n">md</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
-
-                <span class="n">pvalues</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">mdf</span><span class="o">.</span><span class="n">pvalues</span><span class="p">[</span><span class="s2">"group"</span><span class="p">]</span>
+            <span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_hdf</span><span class="p">(</span><span class="n">file_path</span><span class="p">)</span>
+            <span class="n">pvalues</span> <span class="o">=</span> <span class="n">lmm_group_pvalues</span><span class="p">(</span>
+                <span class="n">df</span><span class="p">[</span><span class="n">file_name</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span>
+                <span class="n">df</span><span class="p">[</span><span class="s2">"group"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span>
+                <span class="n">pd</span><span class="o">.</span><span class="n">factorize</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s2">"subject"</span><span class="p">])[</span><span class="mi">0</span><span class="p">],</span>
+                <span class="n">df</span><span class="p">[</span><span class="s2">"disk"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
+                <span class="n">n_segments</span><span class="o">=</span><span class="n">no_disks</span><span class="p">,</span>
+            <span class="p">)</span>
 
             <span class="n">x</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">pvalues</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
             <span class="n">y</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">pvalues</span><span class="p">)</span>
@@ -1653,6 +1656,32 @@ document.write(`
             <span class="bp">self</span><span class="o">.</span><span class="n">save_lmm_plot</span><span class="p">(</span><span class="n">save_file</span><span class="p">,</span> <span class="n">file_name</span><span class="p">,</span> <span class="n">bundle_name</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span></div>
 </div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_iter_subject_bundles</span><span class="p">(</span><span class="n">subjects</span><span class="p">,</span> <span class="n">bundle_name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Load the same recognized bundle of each subject, one at a time.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    subjects : list of str or Path</span>
+<span class="sd">        Subject folders, each with a ``rec_bundles`` sub-folder.</span>
+<span class="sd">    bundle_name : str</span>
+<span class="sd">        File name of the bundle in the ``rec_bundles`` folders.</span>
+
+<span class="sd">    Yields</span>
+<span class="sd">    ------</span>
+<span class="sd">    streamlines : Streamlines</span>
+<span class="sd">        Streamlines of the bundle of each subject, in the order of</span>
+<span class="sd">        ``subjects``.</span>
+
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">sub</span> <span class="ow">in</span> <span class="n">subjects</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">sub</span><span class="p">)</span>
+        <span class="k">yield</span> <span class="n">load_tractogram</span><span class="p">(</span>
+            <span class="n">Path</span><span class="p">(</span><span class="n">sub</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"rec_bundles"</span> <span class="o">/</span> <span class="n">bundle_name</span><span class="p">,</span>
+            <span class="n">reference</span><span class="o">=</span><span class="s2">"same"</span><span class="p">,</span>
+            <span class="n">bbox_valid_check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">streamlines</span>
 
 
 <div class="viewcode-block" id="BundleShapeAnalysis">
@@ -1717,34 +1746,15 @@ document.write(`
                     <span class="k">if</span> <span class="n">dpath</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
                         <span class="n">all_subjects</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">dpath</span><span class="p">)</span>
 
-        <span class="n">N</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">all_subjects</span><span class="p">)</span>
-
         <span class="n">bundles</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">all_subjects</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">/</span> <span class="s2">"rec_bundles"</span><span class="p">)</span><span class="o">.</span><span class="n">iterdir</span><span class="p">()]</span>
         <span class="k">for</span> <span class="n">bun</span> <span class="ow">in</span> <span class="n">bundles</span><span class="p">:</span>
-            <span class="c1"># bundle shape similarity matrix</span>
-            <span class="n">ba_matrix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="n">N</span><span class="p">))</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">bun</span><span class="p">)</span>
-            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">sub</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">all_subjects</span><span class="p">):</span>
-                <span class="n">bundle1</span> <span class="o">=</span> <span class="n">load_tractogram</span><span class="p">(</span>
-                    <span class="n">Path</span><span class="p">(</span><span class="n">sub</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"rec_bundles"</span> <span class="o">/</span> <span class="n">bun</span><span class="p">,</span>
-                    <span class="n">reference</span><span class="o">=</span><span class="s2">"same"</span><span class="p">,</span>
-                    <span class="n">bbox_valid_check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                <span class="p">)</span><span class="o">.</span><span class="n">streamlines</span>
-
-                <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">subi</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">all_subjects</span><span class="p">):</span>
-                    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">subi</span><span class="p">)</span>
-
-                    <span class="n">bundle2</span> <span class="o">=</span> <span class="n">load_tractogram</span><span class="p">(</span>
-                        <span class="n">Path</span><span class="p">(</span><span class="n">subi</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"rec_bundles"</span> <span class="o">/</span> <span class="n">bun</span><span class="p">,</span>
-                        <span class="n">reference</span><span class="o">=</span><span class="s2">"same"</span><span class="p">,</span>
-                        <span class="n">bbox_valid_check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                    <span class="p">)</span><span class="o">.</span><span class="n">streamlines</span>
-
-                    <span class="n">ba_value</span> <span class="o">=</span> <span class="n">bundle_shape_similarity</span><span class="p">(</span>
-                        <span class="n">bundle1</span><span class="p">,</span> <span class="n">bundle2</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">clust_thr</span><span class="o">=</span><span class="n">clust_thr</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="n">threshold</span>
-                    <span class="p">)</span>
-
-                    <span class="n">ba_matrix</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">ba_value</span>
+            <span class="n">ba_matrix</span> <span class="o">=</span> <span class="n">bundle_shape_similarity_matrix</span><span class="p">(</span>
+                <span class="n">_iter_subject_bundles</span><span class="p">(</span><span class="n">all_subjects</span><span class="p">,</span> <span class="n">bun</span><span class="p">),</span>
+                <span class="n">rng</span><span class="p">,</span>
+                <span class="n">clust_thr</span><span class="o">=</span><span class="n">clust_thr</span><span class="p">,</span>
+                <span class="n">threshold</span><span class="o">=</span><span class="n">threshold</span><span class="p">,</span>
+            <span class="p">)</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"saving BA score matrix"</span><span class="p">)</span>
             <span class="n">np</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">out_dir</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">bun</span><span class="p">[:</span><span class="o">-</span><span class="mi">4</span><span class="p">]</span> <span class="o">+</span> <span class="s2">".npy"</span><span class="p">),</span> <span class="n">ba_matrix</span><span class="p">)</span>
 
