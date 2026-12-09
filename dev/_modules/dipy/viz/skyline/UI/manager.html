@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.viz.skyline.UI.manager &#8212; dipy 1.13.0.dev0+git20261209.65b086d documentation</title>
+    <title>dipy.viz.skyline.UI.manager &#8212; dipy 1.13.0.dev0+git20261209.0f5207c documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../../../_static/documentation_options.js?v=474dbb97"></script>
+    <script src="../../../../../_static/documentation_options.js?v=df566068"></script>
     <script src="../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -894,6 +894,7 @@ document.write(`
     <span class="n">colors_equal</span><span class="p">,</span>
     <span class="n">dropdown</span><span class="p">,</span>
     <span class="n">loading</span><span class="p">,</span>
+    <span class="n">open_confirmation_dialog</span><span class="p">,</span>
     <span class="n">render_file_dialog</span><span class="p">,</span>
     <span class="n">render_section_header</span><span class="p">,</span>
     <span class="n">thin_slider</span><span class="p">,</span>
@@ -923,6 +924,27 @@ document.write(`
     <span class="s2">"Tournier07 (MRtrix 0.2)"</span><span class="p">,</span>
     <span class="s2">"Tournier19 (MRtrix3)"</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="n">_ERROR_TITLE</span> <span class="o">=</span> <span class="s2">"Cannot Open Files"</span>
+<span class="n">_MAX_ERROR_LINES</span> <span class="o">=</span> <span class="mi">8</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_error_dialog_text</span><span class="p">(</span><span class="n">messages</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Join the first error lines of the dialog and count the others.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    messages : list of str</span>
+<span class="sd">        All error lines.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        At most ``_MAX_ERROR_LINES`` lines, then how many were left out.</span>
+<span class="sd">    """</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">messages</span><span class="p">[:</span><span class="n">_MAX_ERROR_LINES</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"... and </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span><span class="si">}</span><span class="s2"> more, see the log"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="UIManager">
@@ -1059,6 +1081,7 @@ document.write(`
         <span class="bp">self</span><span class="o">.</span><span class="n">logo_size</span> <span class="o">=</span> <span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">32</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_title_text</span> <span class="o">=</span> <span class="s2">"DIPY SKYLINE"</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_show_loader</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_error_messages</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_loading_message</span> <span class="o">=</span> <span class="s2">"Loading..."</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">render_callback</span> <span class="o">=</span> <span class="n">render_callback</span>
         <span class="k">if</span> <span class="n">render_callback</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">render_callback</span><span class="p">,</span> <span class="n">Callable</span><span class="p">):</span>
@@ -1195,8 +1218,9 @@ document.write(`
         <span class="n">imgui</span><span class="o">.</span><span class="n">invisible_button</span><span class="p">(</span><span class="s2">"add_visualization"</span><span class="p">,</span> <span class="n">file_icon_size</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">imgui</span><span class="o">.</span><span class="n">is_item_hovered</span><span class="p">():</span>
             <span class="n">imgui</span><span class="o">.</span><span class="n">set_item_tooltip</span><span class="p">(</span><span class="s2">"Add Visualization"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">imgui</span><span class="o">.</span><span class="n">is_item_clicked</span><span class="p">(</span><span class="n">imgui</span><span class="o">.</span><span class="n">MouseButton_</span><span class="o">.</span><span class="n">left</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">request_file_dialog</span><span class="p">:</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">request_file_dialog</span><span class="p">:</span>
+        <span class="n">auto_open</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">request_file_dialog</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_error_messages</span>
+        <span class="k">if</span> <span class="n">imgui</span><span class="o">.</span><span class="n">is_item_clicked</span><span class="p">(</span><span class="n">imgui</span><span class="o">.</span><span class="n">MouseButton_</span><span class="o">.</span><span class="n">left</span><span class="p">)</span> <span class="ow">or</span> <span class="n">auto_open</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">auto_open</span><span class="p">:</span>
                 <span class="n">imgui</span><span class="o">.</span><span class="n">set_next_window_pos</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">0</span><span class="p">))</span>
             <span class="n">imgui</span><span class="o">.</span><span class="n">open_popup</span><span class="p">(</span><span class="s2">"my_popup"</span><span class="p">)</span>
 
@@ -1407,7 +1431,18 @@ document.write(`
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_show_loader</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">imgui</span><span class="o">.</span><span class="n">is_popup_open</span><span class="p">(</span><span class="s2">"LoadingOverlay"</span><span class="p">):</span>
             <span class="n">imgui</span><span class="o">.</span><span class="n">open_popup</span><span class="p">(</span><span class="s2">"LoadingOverlay"</span><span class="p">)</span>
-        <span class="n">loading</span><span class="p">(</span><span class="s2">"LoadingOverlay"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loading_message</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_show_loader</span><span class="p">)</span></div>
+        <span class="n">loading</span><span class="p">(</span><span class="s2">"LoadingOverlay"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loading_message</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_show_loader</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_error_messages</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_show_loader</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">imgui</span><span class="o">.</span><span class="n">is_popup_open</span><span class="p">(</span><span class="n">_ERROR_TITLE</span><span class="p">):</span>
+                <span class="n">imgui</span><span class="o">.</span><span class="n">open_popup</span><span class="p">(</span><span class="n">_ERROR_TITLE</span><span class="p">)</span>
+            <span class="n">state</span> <span class="o">=</span> <span class="n">open_confirmation_dialog</span><span class="p">(</span>
+                <span class="n">_ERROR_TITLE</span><span class="p">,</span>
+                <span class="n">_error_dialog_text</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_error_messages</span><span class="p">),</span>
+                <span class="n">okay_text</span><span class="o">=</span><span class="s2">"Okay"</span><span class="p">,</span>
+                <span class="n">cancel_text</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"okay"</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_error_messages</span> <span class="o">=</span> <span class="p">[]</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_render_global_slice_controls</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -1547,6 +1582,19 @@ document.write(`
         <span class="k">else</span><span class="p">:</span>
             <span class="k">return</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">snapshot_callback</span><span class="p">(</span><span class="n">snapshot_path</span><span class="p">)</span>
+
+<div class="viewcode-block" id="UIWindow.show_error">
+<a class="viewcode-back" href="../../../../../reference/dipy.viz.html#dipy.viz.skyline.UI.manager.UIWindow.show_error">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">show_error</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">messages</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Queue lines for the modal error dialog.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        messages : list of str</span>
+<span class="sd">            Lines added to those the dialog already holds.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_error_messages</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span></div>
+
 
 <div class="viewcode-block" id="UIWindow.update_loader">
 <a class="viewcode-back" href="../../../../../reference/dipy.viz.html#dipy.viz.skyline.UI.manager.UIWindow.update_loader">[docs]</a>

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.viz.skyline.app &#8212; dipy 1.13.0.dev0+git20261209.65b086d documentation</title>
+    <title>dipy.viz.skyline.app &#8212; dipy 1.13.0.dev0+git20261209.0f5207c documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../../_static/documentation_options.js?v=474dbb97"></script>
+    <script src="../../../../_static/documentation_options.js?v=df566068"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -894,8 +894,10 @@ document.write(`
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">MAX_FILES</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.dialogs</span><span class="w"> </span><span class="kn">import</span> <span class="n">window_title</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.ipc</span><span class="w"> </span><span class="kn">import</span> <span class="n">WindowServer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.links</span><span class="w"> </span><span class="kn">import</span> <span class="n">checked_file</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">split_filename_extension</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
@@ -927,6 +929,7 @@ document.write(`
         <span class="n">create_window</span><span class="p">,</span>
         <span class="n">focus_window</span><span class="p">,</span>
         <span class="n">is_window_focused</span><span class="p">,</span>
+        <span class="n">set_drop_callback</span><span class="p">,</span>
         <span class="n">slice_slider_bounds</span><span class="p">,</span>
         <span class="n">slice_slider_values_from_state</span><span class="p">,</span>
         <span class="n">slice_state_from_slider_values</span><span class="p">,</span>
@@ -1298,6 +1301,7 @@ document.write(`
                 <span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">_imgui</span><span class="o">.</span><span class="n">set_gui</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">draw_ui</span><span class="p">)</span>
                 <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_visualizer_type</span> <span class="o">==</span> <span class="s2">"standalone"</span><span class="p">:</span>
+                    <span class="n">set_drop_callback</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">handle_drop</span><span class="p">)</span>
                     <span class="n">loop</span><span class="o">.</span><span class="n">call_later</span><span class="p">(</span><span class="n">_WINDOW_POLL_SECONDS</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_poll_window_server</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">UI_window</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1478,6 +1482,45 @@ document.write(`
             <span class="bp">self</span><span class="o">.</span><span class="n">_shown_files</span> <span class="o">=</span> <span class="n">names</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="n">window_title</span><span class="p">(</span><span class="n">names</span><span class="p">))</span>
         <span class="n">loop</span><span class="o">.</span><span class="n">call_later</span><span class="p">(</span><span class="n">_WINDOW_POLL_SECONDS</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_poll_window_server</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Skyline.handle_drop">
+<a class="viewcode-back" href="../../../../reference/dipy.viz.html#dipy.viz.skyline.app.Skyline.handle_drop">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">handle_drop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">paths</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Queue the files dropped on the window for loading.</span>
+
+<span class="sd">        Files that Skyline cannot open are skipped, logged and, when the UI</span>
+<span class="sd">        exists, listed in a dialog. The others load once loading is idle, like</span>
+<span class="sd">        the files received from other launches. At most ``MAX_FILES`` files</span>
+<span class="sd">        wait in the queue; the rest are ignored.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        paths : list of str</span>
+<span class="sd">            Paths of the dropped files and folders.</span>
+<span class="sd">        """</span>
+        <span class="n">errors</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">ignored</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">paths</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">path</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">checked_file</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+            <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+                <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">err</span><span class="p">))</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">path</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">MAX_FILES</span><span class="p">:</span>
+                <span class="n">ignored</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_pending_open_paths</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">ignored</span><span class="p">:</span>
+            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Skyline opens at most </span><span class="si">{</span><span class="n">MAX_FILES</span><span class="si">}</span><span class="s2"> files at a time; </span><span class="si">{</span><span class="n">ignored</span><span class="si">}</span><span class="s2"> ignored."</span>
+            <span class="p">)</span>
+        <span class="k">for</span> <span class="n">error</span> <span class="ow">in</span> <span class="n">errors</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">errors</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">UI_window</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">UI_window</span><span class="o">.</span><span class="n">show_error</span><span class="p">(</span><span class="n">errors</span><span class="p">)</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_open_pending_files</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Load the files received from other launches once loading is idle.</span>
