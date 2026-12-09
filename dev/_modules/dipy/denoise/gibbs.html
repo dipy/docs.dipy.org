@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.denoise.gibbs &#8212; dipy 1.13.0.dev0+git20261208.233bb8c documentation</title>
+    <title>dipy.denoise.gibbs &#8212; dipy 1.13.0.dev0+git20261209.3b25b7e documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=9d7e593b"></script>
+    <script src="../../../_static/documentation_options.js?v=f969bb25"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -883,8 +883,8 @@ document.write(`
                 <article class="bd-article">
                   
   <h1>Source code for dipy.denoise.gibbs</h1><div class="highlight"><pre>
-<span></span><span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">multiprocessing</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mp</span>
+<span></span><span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">scipy.fft</span>
@@ -894,56 +894,84 @@ document.write(`
 
 <span class="n">_fft</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">fft</span>
 
+<span class="c1"># Bytes of float data per stack of slices processed together: large enough</span>
+<span class="c1"># for the operations to outweigh thread overhead, small enough to bound the</span>
+<span class="c1"># memory of a chunk (about 20 arrays of its size) and to give several chunks</span>
+<span class="c1"># per volume. float64 stacks hold half the voxels of float32 ones.</span>
+<span class="n">_CHUNK_BYTES</span> <span class="o">=</span> <span class="mi">2</span><span class="o">**</span><span class="mi">20</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tv_last_axis</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">ptv</span><span class="p">,</span> <span class="n">ntv</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">pad</span><span class="p">,</span> <span class="n">diff</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Compute the TV of ``x`` along its last axis, from right and left</span>
+<span class="sd">    neighbours, with circular boundaries.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    x : ndarray (..., N)</span>
+<span class="sd">        Images whose TV is computed along the last axis.</span>
+<span class="sd">    ptv : ndarray (..., N)</span>
+<span class="sd">        Output: TV from the right neighbours of each point.</span>
+<span class="sd">    ntv : ndarray (..., N)</span>
+<span class="sd">        Output: TV from the left neighbours of each point.</span>
+<span class="sd">    pad : ndarray (..., N + 2 * (n_points + 1))</span>
+<span class="sd">        Work buffer holding ``x`` padded circularly on both sides. Its length</span>
+<span class="sd">        sets ``n_points``, the number of neighbours in the TV.</span>
+<span class="sd">    diff : ndarray (..., N + 2 * n_points + 1)</span>
+<span class="sd">        Work buffer for the absolute differences of neighbours in ``pad``.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    ``ptv`` and ``ntv`` are overwritten; the buffers let the 90 calls in</span>
+<span class="sd">    :func:`_gibbs_removal_1d` reuse memory.</span>
+<span class="sd">    """</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="p">(</span><span class="n">pad</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">n</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="n">pad</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="p">:</span><span class="n">p</span><span class="p">]</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">n</span> <span class="o">-</span> <span class="n">p</span> <span class="p">:]</span>
+    <span class="n">pad</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">p</span> <span class="p">:</span> <span class="n">p</span> <span class="o">+</span> <span class="n">n</span><span class="p">]</span> <span class="o">=</span> <span class="n">x</span>
+    <span class="n">pad</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">p</span> <span class="o">+</span> <span class="n">n</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="p">:</span><span class="n">p</span><span class="p">]</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">subtract</span><span class="p">(</span><span class="n">pad</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">:],</span> <span class="n">pad</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">out</span><span class="o">=</span><span class="n">diff</span><span class="p">)</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">absolute</span><span class="p">(</span><span class="n">diff</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">diff</span><span class="p">)</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">copyto</span><span class="p">(</span><span class="n">ptv</span><span class="p">,</span> <span class="n">diff</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">p</span> <span class="p">:</span> <span class="n">p</span> <span class="o">+</span> <span class="n">n</span><span class="p">])</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">copyto</span><span class="p">(</span><span class="n">ntv</span><span class="p">,</span> <span class="n">diff</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">p</span> <span class="o">-</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">p</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">n</span><span class="p">])</span>
+    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">p</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">ptv</span> <span class="o">+=</span> <span class="n">diff</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">p</span> <span class="o">+</span> <span class="n">k</span> <span class="p">:</span> <span class="n">p</span> <span class="o">+</span> <span class="n">k</span> <span class="o">+</span> <span class="n">n</span><span class="p">]</span>
+        <span class="n">ntv</span> <span class="o">+=</span> <span class="n">diff</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">p</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">k</span> <span class="p">:</span> <span class="n">p</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">k</span> <span class="o">+</span> <span class="n">n</span><span class="p">]</span>
+
 
 <span class="nd">@warning_for_keywords</span><span class="p">()</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_image_tv</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">n_points</span><span class="o">=</span><span class="mi">3</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Computes total variation (TV) of matrix x across a given axis and</span>
+<span class="w">    </span><span class="sd">"""Computes total variation (TV) of images across a given axis and</span>
 <span class="sd">    along two directions.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    x : 2D ndarray</span>
-<span class="sd">        matrix x</span>
+<span class="sd">    x : ndarray (..., M, N)</span>
+<span class="sd">        Image, or stack of images along the leading axes.</span>
 <span class="sd">    axis : int (0 or 1)</span>
-<span class="sd">        Axis which TV will be calculated. Default a is set to 0.</span>
+<span class="sd">        Image axis along which TV is calculated.</span>
 <span class="sd">    n_points : int</span>
 <span class="sd">        Number of points to be included in TV calculation.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    ptv : 2D ndarray</span>
+<span class="sd">    ptv : ndarray (..., M, N)</span>
 <span class="sd">        Total variation calculated from the right neighbours of each point.</span>
-<span class="sd">    ntv : 2D ndarray</span>
+<span class="sd">    ntv : ndarray (..., M, N)</span>
 <span class="sd">        Total variation calculated from the left neighbours of each point.</span>
 
 <span class="sd">    """</span>
-    <span class="n">xs</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">if</span> <span class="n">axis</span> <span class="k">else</span> <span class="n">x</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-
-    <span class="c1"># Add copies of the data so that data extreme points are also analysed</span>
-    <span class="n">xs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
-        <span class="p">(</span><span class="n">xs</span><span class="p">[:,</span> <span class="p">(</span><span class="o">-</span><span class="n">n_points</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="p">:],</span> <span class="n">xs</span><span class="p">,</span> <span class="n">xs</span><span class="p">[:,</span> <span class="mi">0</span> <span class="p">:</span> <span class="p">(</span><span class="n">n_points</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span>
-    <span class="p">)</span>
-
-    <span class="n">ptv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">absolute</span><span class="p">(</span>
-        <span class="n">xs</span><span class="p">[:,</span> <span class="p">(</span><span class="n">n_points</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">n_points</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)]</span> <span class="o">-</span> <span class="n">xs</span><span class="p">[:,</span> <span class="p">(</span><span class="n">n_points</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">n_points</span><span class="p">)]</span>
-    <span class="p">)</span>
-    <span class="n">ntv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">absolute</span><span class="p">(</span>
-        <span class="n">xs</span><span class="p">[:,</span> <span class="p">(</span><span class="n">n_points</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">n_points</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)]</span> <span class="o">-</span> <span class="n">xs</span><span class="p">[:,</span> <span class="n">n_points</span> <span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">n_points</span> <span class="o">-</span> <span class="mi">2</span><span class="p">)]</span>
-    <span class="p">)</span>
-    <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_points</span><span class="p">):</span>
-        <span class="n">ptv</span> <span class="o">=</span> <span class="n">ptv</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">absolute</span><span class="p">(</span>
-            <span class="n">xs</span><span class="p">[:,</span> <span class="p">(</span><span class="n">n_points</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">n</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">n_points</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">n</span><span class="p">)]</span>
-            <span class="o">-</span> <span class="n">xs</span><span class="p">[:,</span> <span class="p">(</span><span class="n">n_points</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">+</span> <span class="n">n</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">n_points</span> <span class="o">+</span> <span class="n">n</span><span class="p">)]</span>
-        <span class="p">)</span>
-        <span class="n">ntv</span> <span class="o">=</span> <span class="n">ntv</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">absolute</span><span class="p">(</span>
-            <span class="n">xs</span><span class="p">[:,</span> <span class="p">(</span><span class="n">n_points</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">n</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">n_points</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">n</span><span class="p">)]</span>
-            <span class="o">-</span> <span class="n">xs</span><span class="p">[:,</span> <span class="p">(</span><span class="n">n_points</span> <span class="o">-</span> <span class="n">n</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">n_points</span> <span class="o">-</span> <span class="mi">2</span> <span class="o">-</span> <span class="n">n</span><span class="p">)]</span>
-        <span class="p">)</span>
+    <span class="n">xs</span> <span class="o">=</span> <span class="n">x</span> <span class="k">if</span> <span class="n">axis</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">xs</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">n_points</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="n">ptv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">xs</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">ntv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">ptv</span><span class="p">)</span>
+    <span class="n">pad</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">n</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">p</span><span class="p">,),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">xs</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">_tv_last_axis</span><span class="p">(</span><span class="n">xs</span><span class="p">,</span> <span class="n">ptv</span><span class="p">,</span> <span class="n">ntv</span><span class="p">,</span> <span class="n">pad</span><span class="o">=</span><span class="n">pad</span><span class="p">,</span> <span class="n">diff</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">pad</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">:]))</span>
 
     <span class="k">if</span> <span class="n">axis</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">ptv</span><span class="p">,</span> <span class="n">ntv</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">ptv</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">ntv</span><span class="o">.</span><span class="n">T</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="n">ptv</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="n">ntv</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">)</span>
 
 
 <span class="nd">@warning_for_keywords</span><span class="p">()</span>
@@ -952,19 +980,17 @@ document.write(`
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    x : 2D ndarray</span>
-<span class="sd">        Matrix x.</span>
+<span class="sd">    x : ndarray (..., M, N)</span>
+<span class="sd">        Image, or stack of images along the leading axes.</span>
 <span class="sd">    axis : int (0 or 1)</span>
-<span class="sd">        Axis in which Gibbs oscillations will be suppressed.</span>
-<span class="sd">        Default is set to 0.</span>
+<span class="sd">        Image axis along which Gibbs oscillations are suppressed.</span>
 <span class="sd">    n_points : int, optional</span>
 <span class="sd">        Number of neighbours to access local TV (see note).</span>
-<span class="sd">        Default is set to 3.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    xc : 2D ndarray</span>
-<span class="sd">        Matrix with suppressed Gibbs oscillations along the given axis.</span>
+<span class="sd">    xc : ndarray (..., M, N)</span>
+<span class="sd">        Images with suppressed Gibbs oscillations along the given axis.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -979,7 +1005,10 @@ document.write(`
 
     <span class="n">ssamp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.02</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">,</span> <span class="n">num</span><span class="o">=</span><span class="mi">45</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype_float</span><span class="p">)</span>
 
-    <span class="n">xs</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">if</span> <span class="n">axis</span> <span class="k">else</span> <span class="n">x</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">xs</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">if</span> <span class="n">axis</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">xs</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"u"</span><span class="p">:</span>
+        <span class="c1"># differences of unsigned values wrap around</span>
+        <span class="n">xs</span> <span class="o">=</span> <span class="n">xs</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype_float</span><span class="p">)</span>
 
     <span class="c1"># TV for shift zero (baseline)</span>
     <span class="n">tvr</span><span class="p">,</span> <span class="n">tvl</span> <span class="o">=</span> <span class="n">_image_tv</span><span class="p">(</span><span class="n">xs</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_points</span><span class="o">=</span><span class="n">n_points</span><span class="p">)</span>
@@ -991,32 +1020,30 @@ document.write(`
     <span class="n">isn</span> <span class="o">=</span> <span class="n">xs</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
     <span class="n">sp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype_float</span><span class="p">)</span>
     <span class="n">sn</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype_float</span><span class="p">)</span>
-    <span class="n">N</span> <span class="o">=</span> <span class="n">xs</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-    <span class="n">c</span> <span class="o">=</span> <span class="n">_fft</span><span class="o">.</span><span class="n">fft</span><span class="p">(</span><span class="n">xs</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="n">k</span> <span class="o">=</span> <span class="n">_fft</span><span class="o">.</span><span class="n">fftfreq</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="mi">1</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span><span class="n">j</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">))</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">xs</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">c</span> <span class="o">=</span> <span class="n">_fft</span><span class="o">.</span><span class="n">fft</span><span class="p">(</span><span class="n">xs</span><span class="p">,</span> <span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">k</span> <span class="o">=</span> <span class="n">_fft</span><span class="o">.</span><span class="n">fftfreq</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="mi">1</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span><span class="n">j</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">))</span>
     <span class="n">k</span> <span class="o">=</span> <span class="n">k</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">shifted</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+    <span class="n">img</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">c</span><span class="o">.</span><span class="n">real</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">ptv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">img</span><span class="p">)</span>
+    <span class="n">ntv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">img</span><span class="p">)</span>
+    <span class="n">tvs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">img</span><span class="p">)</span>
+    <span class="n">pad</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">n</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="n">n_points</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">img</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">diff</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">pad</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">:])</span>
+    <span class="n">better</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">ssamp</span><span class="p">:</span>
         <span class="n">ks</span> <span class="o">=</span> <span class="n">k</span> <span class="o">*</span> <span class="n">s</span>
-        <span class="c1"># Access positive shift for given s</span>
-        <span class="n">img_p</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">_fft</span><span class="o">.</span><span class="n">ifft</span><span class="p">(</span><span class="n">c</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">ks</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
-
-        <span class="n">tvsr</span><span class="p">,</span> <span class="n">tvsl</span> <span class="o">=</span> <span class="n">_image_tv</span><span class="p">(</span><span class="n">img_p</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_points</span><span class="o">=</span><span class="n">n_points</span><span class="p">)</span>
-        <span class="n">tvs_p</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">tvsr</span><span class="p">,</span> <span class="n">tvsl</span><span class="p">)</span>
-
-        <span class="c1"># Access negative shift for given s</span>
-        <span class="n">img_n</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">_fft</span><span class="o">.</span><span class="n">ifft</span><span class="p">(</span><span class="n">c</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">ks</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
-        <span class="n">tvsr</span><span class="p">,</span> <span class="n">tvsl</span> <span class="o">=</span> <span class="n">_image_tv</span><span class="p">(</span><span class="n">img_n</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_points</span><span class="o">=</span><span class="n">n_points</span><span class="p">)</span>
-        <span class="n">tvs_n</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">tvsr</span><span class="p">,</span> <span class="n">tvsl</span><span class="p">)</span>
-
-        <span class="c1"># Update positive shift params</span>
-        <span class="n">isp</span><span class="p">[</span><span class="n">tvp</span> <span class="o">&gt;</span> <span class="n">tvs_p</span><span class="p">]</span> <span class="o">=</span> <span class="n">img_p</span><span class="p">[</span><span class="n">tvp</span> <span class="o">&gt;</span> <span class="n">tvs_p</span><span class="p">]</span>
-        <span class="n">sp</span><span class="p">[</span><span class="n">tvp</span> <span class="o">&gt;</span> <span class="n">tvs_p</span><span class="p">]</span> <span class="o">=</span> <span class="n">s</span>
-        <span class="n">tvp</span><span class="p">[</span><span class="n">tvp</span> <span class="o">&gt;</span> <span class="n">tvs_p</span><span class="p">]</span> <span class="o">=</span> <span class="n">tvs_p</span><span class="p">[</span><span class="n">tvp</span> <span class="o">&gt;</span> <span class="n">tvs_p</span><span class="p">]</span>
-
-        <span class="c1"># Update negative shift params</span>
-        <span class="n">isn</span><span class="p">[</span><span class="n">tvn</span> <span class="o">&gt;</span> <span class="n">tvs_n</span><span class="p">]</span> <span class="o">=</span> <span class="n">img_n</span><span class="p">[</span><span class="n">tvn</span> <span class="o">&gt;</span> <span class="n">tvs_n</span><span class="p">]</span>
-        <span class="n">sn</span><span class="p">[</span><span class="n">tvn</span> <span class="o">&gt;</span> <span class="n">tvs_n</span><span class="p">]</span> <span class="o">=</span> <span class="n">s</span>
-        <span class="n">tvn</span><span class="p">[</span><span class="n">tvn</span> <span class="o">&gt;</span> <span class="n">tvs_n</span><span class="p">]</span> <span class="o">=</span> <span class="n">tvs_n</span><span class="p">[</span><span class="n">tvn</span> <span class="o">&gt;</span> <span class="n">tvs_n</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">sign</span><span class="p">,</span> <span class="n">img_s</span><span class="p">,</span> <span class="n">shift</span><span class="p">,</span> <span class="n">tv</span> <span class="ow">in</span> <span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="n">isp</span><span class="p">,</span> <span class="n">sp</span><span class="p">,</span> <span class="n">tvp</span><span class="p">),</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">isn</span><span class="p">,</span> <span class="n">sn</span><span class="p">,</span> <span class="n">tvn</span><span class="p">)):</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">multiply</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">sign</span> <span class="o">*</span> <span class="n">ks</span><span class="p">),</span> <span class="n">out</span><span class="o">=</span><span class="n">shifted</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">absolute</span><span class="p">(</span><span class="n">_fft</span><span class="o">.</span><span class="n">ifft</span><span class="p">(</span><span class="n">shifted</span><span class="p">,</span> <span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">overwrite_x</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">out</span><span class="o">=</span><span class="n">img</span><span class="p">)</span>
+            <span class="n">_tv_last_axis</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="n">ptv</span><span class="p">,</span> <span class="n">ntv</span><span class="p">,</span> <span class="n">pad</span><span class="o">=</span><span class="n">pad</span><span class="p">,</span> <span class="n">diff</span><span class="o">=</span><span class="n">diff</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">ptv</span><span class="p">,</span> <span class="n">ntv</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">tvs</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">greater</span><span class="p">(</span><span class="n">tv</span><span class="p">,</span> <span class="n">tvs</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">better</span><span class="p">)</span>
+            <span class="c1"># unsafe: integer input keeps the truncating assignment it always had</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">copyto</span><span class="p">(</span><span class="n">img_s</span><span class="p">,</span> <span class="n">img</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">better</span><span class="p">,</span> <span class="n">casting</span><span class="o">=</span><span class="s2">"unsafe"</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">copyto</span><span class="p">(</span><span class="n">shift</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">better</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">copyto</span><span class="p">(</span><span class="n">tv</span><span class="p">,</span> <span class="n">tvs</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">better</span><span class="p">,</span> <span class="n">casting</span><span class="o">=</span><span class="s2">"unsafe"</span><span class="p">)</span>
 
     <span class="c1"># check non-zero sub-voxel shifts</span>
     <span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nonzero</span><span class="p">(</span><span class="n">sp</span> <span class="o">+</span> <span class="n">sn</span><span class="p">)</span>
@@ -1025,7 +1052,7 @@ document.write(`
     <span class="c1"># original grid points</span>
     <span class="n">xs</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">isp</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">-</span> <span class="n">isn</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span> <span class="o">/</span> <span class="p">(</span><span class="n">sp</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">+</span> <span class="n">sn</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span> <span class="o">*</span> <span class="n">sn</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">+</span> <span class="n">isn</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
 
-    <span class="k">return</span> <span class="n">xs</span> <span class="k">if</span> <span class="n">axis</span> <span class="k">else</span> <span class="n">xs</span><span class="o">.</span><span class="n">T</span>
+    <span class="k">return</span> <span class="n">xs</span> <span class="k">if</span> <span class="n">axis</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="n">xs</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_weights</span><span class="p">(</span><span class="n">shape</span><span class="p">):</span>
@@ -1079,8 +1106,8 @@ document.write(`
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    image : 2D ndarray</span>
-<span class="sd">        Matrix containing the 2D image.</span>
+<span class="sd">    image : ndarray (..., M, N)</span>
+<span class="sd">        2D image, or stack of 2D images along the leading axes.</span>
 <span class="sd">    n_points : int, optional</span>
 <span class="sd">        Number of neighbours to access local TV (see note). Default is</span>
 <span class="sd">        set to 3.</span>
@@ -1093,8 +1120,8 @@ document.write(`
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    imagec : 2D ndarray</span>
-<span class="sd">        Matrix with Gibbs oscillations reduced along axis a.</span>
+<span class="sd">    imagec : ndarray (..., M, N)</span>
+<span class="sd">        Images with reduced Gibbs oscillations.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -1110,16 +1137,22 @@ document.write(`
 
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">G0</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">G1</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">G0</span><span class="p">,</span> <span class="n">G1</span> <span class="o">=</span> <span class="n">_weights</span><span class="p">(</span><span class="n">image</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="n">G0</span><span class="p">,</span> <span class="n">G1</span> <span class="o">=</span> <span class="n">_weights</span><span class="p">(</span><span class="n">image</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">:])</span>
 
     <span class="n">img_c1</span> <span class="o">=</span> <span class="n">_gibbs_removal_1d</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_points</span><span class="o">=</span><span class="n">n_points</span><span class="p">)</span>
     <span class="n">img_c0</span> <span class="o">=</span> <span class="n">_gibbs_removal_1d</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">n_points</span><span class="o">=</span><span class="n">n_points</span><span class="p">)</span>
 
-    <span class="n">C1</span> <span class="o">=</span> <span class="n">_fft</span><span class="o">.</span><span class="n">fft2</span><span class="p">(</span><span class="n">img_c1</span><span class="p">)</span>
-    <span class="n">C0</span> <span class="o">=</span> <span class="n">_fft</span><span class="o">.</span><span class="n">fft2</span><span class="p">(</span><span class="n">img_c0</span><span class="p">)</span>
-    <span class="n">imagec</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">_fft</span><span class="o">.</span><span class="n">ifft2</span><span class="p">(</span><span class="n">_fft</span><span class="o">.</span><span class="n">fftshift</span><span class="p">(</span><span class="n">C1</span><span class="p">)</span> <span class="o">*</span> <span class="n">G1</span> <span class="o">+</span> <span class="n">_fft</span><span class="o">.</span><span class="n">fftshift</span><span class="p">(</span><span class="n">C0</span><span class="p">)</span> <span class="o">*</span> <span class="n">G0</span><span class="p">))</span>
+    <span class="n">axes</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">C1</span> <span class="o">=</span> <span class="n">_fft</span><span class="o">.</span><span class="n">fftshift</span><span class="p">(</span><span class="n">_fft</span><span class="o">.</span><span class="n">fft2</span><span class="p">(</span><span class="n">img_c1</span><span class="p">),</span> <span class="n">axes</span><span class="o">=</span><span class="n">axes</span><span class="p">)</span>
+    <span class="n">C0</span> <span class="o">=</span> <span class="n">_fft</span><span class="o">.</span><span class="n">fftshift</span><span class="p">(</span><span class="n">_fft</span><span class="o">.</span><span class="n">fft2</span><span class="p">(</span><span class="n">img_c0</span><span class="p">),</span> <span class="n">axes</span><span class="o">=</span><span class="n">axes</span><span class="p">)</span>
+    <span class="n">imagec</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">_fft</span><span class="o">.</span><span class="n">ifft2</span><span class="p">(</span><span class="n">C1</span> <span class="o">*</span> <span class="n">G1</span> <span class="o">+</span> <span class="n">C0</span> <span class="o">*</span> <span class="n">G0</span><span class="p">))</span>
 
     <span class="k">return</span> <span class="n">imagec</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_gibbs_removal_chunk</span><span class="p">(</span><span class="n">sl</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">vol</span><span class="p">,</span> <span class="n">n_points</span><span class="p">,</span> <span class="n">G0</span><span class="p">,</span> <span class="n">G1</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Suppress Gibbs ringing of the slices ``vol[sl]`` in place."""</span>
+    <span class="n">vol</span><span class="p">[</span><span class="n">sl</span><span class="p">]</span> <span class="o">=</span> <span class="n">_gibbs_removal_2d</span><span class="p">(</span><span class="n">vol</span><span class="p">[</span><span class="n">sl</span><span class="p">],</span> <span class="n">n_points</span><span class="o">=</span><span class="n">n_points</span><span class="p">,</span> <span class="n">G0</span><span class="o">=</span><span class="n">G0</span><span class="p">,</span> <span class="n">G1</span><span class="o">=</span><span class="n">G1</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="gibbs_removal">
@@ -1143,10 +1176,10 @@ document.write(`
 <span class="sd">        If True, the input data is replaced with results. Otherwise, returns</span>
 <span class="sd">        a new array.</span>
 <span class="sd">    num_processes : int or None, optional</span>
-<span class="sd">        Split the calculation to a pool of children processes. This only</span>
-<span class="sd">        applies to 3D or 4D `data` arrays. Default is 1. If &lt; 0 the maximal</span>
-<span class="sd">        number of cores minus ``num_processes + 1`` is used (enter -1 to use</span>
-<span class="sd">        as many cores as possible). 0 raises an error.</span>
+<span class="sd">        Number of threads that process stacks of slices. This only applies to</span>
+<span class="sd">        3D or 4D `data` arrays. If &lt; 0 the maximal number of cores minus</span>
+<span class="sd">        ``num_processes + 1`` is used (enter -1 to use as many cores as</span>
+<span class="sd">        possible). 0 raises an error.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -1195,6 +1228,9 @@ document.write(`
         <span class="n">inishap</span> <span class="o">=</span> <span class="n">vol</span><span class="o">.</span><span class="n">shape</span>
         <span class="n">vol</span> <span class="o">=</span> <span class="n">vol</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">inishap</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">inishap</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">inishap</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="n">inishap</span><span class="p">[</span><span class="mi">3</span><span class="p">]))</span>
 
+    <span class="k">if</span> <span class="nb">min</span><span class="p">(</span><span class="n">vol</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">:])</span> <span class="o">&lt;</span> <span class="n">n_points</span> <span class="o">+</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Image dimensions must be at least n_points + 1."</span><span class="p">)</span>
+
     <span class="c1"># Produce weighting functions for 2D Gibbs removal</span>
     <span class="n">shap</span> <span class="o">=</span> <span class="n">vol</span><span class="o">.</span><span class="n">shape</span>
     <span class="n">G0</span><span class="p">,</span> <span class="n">G1</span> <span class="o">=</span> <span class="n">_weights</span><span class="p">(</span><span class="n">shap</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">:])</span>
@@ -1207,19 +1243,14 @@ document.write(`
     <span class="k">if</span> <span class="n">nd</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
         <span class="n">vol</span><span class="p">[:,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">_gibbs_removal_2d</span><span class="p">(</span><span class="n">vol</span><span class="p">,</span> <span class="n">n_points</span><span class="o">=</span><span class="n">n_points</span><span class="p">,</span> <span class="n">G0</span><span class="o">=</span><span class="n">G0</span><span class="p">,</span> <span class="n">G1</span><span class="o">=</span><span class="n">G1</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">num_processes</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">shap</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
-                <span class="n">vol</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">_gibbs_removal_2d</span><span class="p">(</span>
-                    <span class="n">vol</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span> <span class="n">n_points</span><span class="o">=</span><span class="n">n_points</span><span class="p">,</span> <span class="n">G0</span><span class="o">=</span><span class="n">G0</span><span class="p">,</span> <span class="n">G1</span><span class="o">=</span><span class="n">G1</span>
-                <span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">mp</span><span class="o">.</span><span class="n">set_start_method</span><span class="p">(</span><span class="s2">"spawn"</span><span class="p">,</span> <span class="n">force</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-            <span class="n">pool</span> <span class="o">=</span> <span class="n">mp</span><span class="o">.</span><span class="n">Pool</span><span class="p">(</span><span class="n">num_processes</span><span class="p">)</span>
+        <span class="n">n_slices</span> <span class="o">=</span> <span class="n">shap</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">itemsize</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">promote_types</span><span class="p">(</span><span class="n">vol</span><span class="o">.</span><span class="n">real</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span><span class="o">.</span><span class="n">itemsize</span>
+        <span class="n">size</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">_CHUNK_BYTES</span> <span class="o">//</span> <span class="p">(</span><span class="n">vol</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">size</span> <span class="o">*</span> <span class="n">itemsize</span><span class="p">))</span>
+        <span class="n">chunks</span> <span class="o">=</span> <span class="p">[</span><span class="nb">slice</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="n">size</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">n_slices</span><span class="p">,</span> <span class="n">size</span><span class="p">)]</span>
 
-            <span class="n">partial_func</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">_gibbs_removal_2d</span><span class="p">,</span> <span class="n">n_points</span><span class="o">=</span><span class="n">n_points</span><span class="p">,</span> <span class="n">G0</span><span class="o">=</span><span class="n">G0</span><span class="p">,</span> <span class="n">G1</span><span class="o">=</span><span class="n">G1</span><span class="p">)</span>
-            <span class="n">vol</span><span class="p">[:,</span> <span class="p">:,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">partial_func</span><span class="p">,</span> <span class="n">vol</span><span class="p">)</span>
-            <span class="n">pool</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-            <span class="n">pool</span><span class="o">.</span><span class="n">join</span><span class="p">()</span>
+        <span class="n">run</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">_gibbs_removal_chunk</span><span class="p">,</span> <span class="n">vol</span><span class="o">=</span><span class="n">vol</span><span class="p">,</span> <span class="n">n_points</span><span class="o">=</span><span class="n">n_points</span><span class="p">,</span> <span class="n">G0</span><span class="o">=</span><span class="n">G0</span><span class="p">,</span> <span class="n">G1</span><span class="o">=</span><span class="n">G1</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="n">max_workers</span><span class="o">=</span><span class="n">num_processes</span><span class="p">)</span> <span class="k">as</span> <span class="n">pool</span><span class="p">:</span>
+            <span class="nb">list</span><span class="p">(</span><span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="n">chunks</span><span class="p">))</span>
 
     <span class="c1"># Reshape data to original format</span>
     <span class="k">if</span> <span class="n">nd</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
