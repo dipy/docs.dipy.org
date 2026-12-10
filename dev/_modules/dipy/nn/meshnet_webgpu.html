@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.nn.meshnet_webgpu &#8212; dipy 1.13.0.dev0+git20261209.0f5207c documentation</title>
+    <title>dipy.nn.meshnet_webgpu &#8212; dipy 1.13.0.dev0+git20261210.a2d3ed2 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=df566068"></script>
+    <script src="../../../_static/documentation_options.js?v=0961abc3"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -897,10 +897,8 @@ document.write(`
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.accel.webgpu</span><span class="w"> </span><span class="kn">import</span> <span class="n">have_wgpu</span><span class="p">,</span> <span class="n">request_device</span><span class="p">,</span> <span class="n">wgpu</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.meshnet</span><span class="w"> </span><span class="kn">import</span> <span class="n">pack_meshnet_kernels</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
-
-<span class="n">wgpu</span><span class="p">,</span> <span class="n">have_wgpu</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optional_package</span><span class="p">(</span><span class="s2">"wgpu"</span><span class="p">,</span> <span class="n">min_version</span><span class="o">=</span><span class="s2">"0.31.0"</span><span class="p">)</span>
 
 <span class="n">STRIDE</span> <span class="o">=</span> <span class="mi">16</span>
 <span class="n">VOXELS_PER_THREAD</span> <span class="o">=</span> <span class="mi">2</span>
@@ -1197,18 +1195,8 @@ document.write(`
     <span class="k">if</span> <span class="ow">not</span> <span class="n">have_wgpu</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">adapter</span> <span class="o">=</span> <span class="n">wgpu</span><span class="o">.</span><span class="n">gpu</span><span class="o">.</span><span class="n">request_adapter_sync</span><span class="p">(</span><span class="n">power_preference</span><span class="o">=</span><span class="s2">"high-performance"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">adapter</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">adapter</span><span class="o">.</span><span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"adapter_type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"CPU"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">allow_software</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">None</span>
-        <span class="n">features</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"shader-f16"</span><span class="p">,)</span> <span class="k">if</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">adapter</span><span class="o">.</span><span class="n">features</span><span class="p">]</span>
-        <span class="n">limits</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="n">name</span><span class="p">:</span> <span class="n">adapter</span><span class="o">.</span><span class="n">limits</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
-            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"max-storage-buffer-binding-size"</span><span class="p">,</span> <span class="s2">"max-buffer-size"</span><span class="p">)</span>
-        <span class="p">}</span>
-        <span class="k">return</span> <span class="n">adapter</span><span class="o">.</span><span class="n">request_device_sync</span><span class="p">(</span>
-            <span class="n">required_features</span><span class="o">=</span><span class="n">features</span><span class="p">,</span> <span class="n">required_limits</span><span class="o">=</span><span class="n">limits</span>
+        <span class="k">return</span> <span class="n">request_device</span><span class="p">(</span>
+            <span class="n">optional_features</span><span class="o">=</span><span class="p">(</span><span class="s2">"shader-f16"</span><span class="p">,),</span> <span class="n">allow_software</span><span class="o">=</span><span class="n">allow_software</span>
         <span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">RuntimeError</span><span class="p">,</span> <span class="n">wgpu</span><span class="o">.</span><span class="n">GPUError</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span></div>

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.tracking.accel.webgpu &#8212; dipy 1.13.0.dev0+git20261209.0f5207c documentation</title>
+    <title>dipy.tracking.accel.webgpu &#8212; dipy 1.13.0.dev0+git20261210.a2d3ed2 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../../_static/documentation_options.js?v=df566068"></script>
+    <script src="../../../../_static/documentation_options.js?v=0961abc3"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -892,16 +892,9 @@ document.write(`
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.accel.webgpu</span><span class="w"> </span><span class="kn">import</span> <span class="n">have_wgpu</span><span class="p">,</span> <span class="n">request_device</span><span class="p">,</span> <span class="n">wgpu</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.tracking.accel.tracker</span><span class="w"> </span><span class="kn">import</span> <span class="n">ceil_div</span><span class="p">,</span> <span class="n">kernel_params</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
-
-<span class="n">wgpu</span><span class="p">,</span> <span class="n">have_wgpu</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optional_package</span><span class="p">(</span>
-    <span class="s2">"wgpu"</span><span class="p">,</span>
-    <span class="n">trip_msg</span><span class="o">=</span><span class="p">(</span>
-        <span class="s1">'WebGPU tracking requires wgpu. Install it with: pip install "dipy[webgpu]"'</span>
-    <span class="p">),</span>
-<span class="p">)</span>
 
 <span class="n">KERNEL_DTYPE</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span>
 <span class="n">THREADS_PER_STREAMLINE</span> <span class="o">=</span> <span class="mi">32</span>
@@ -994,67 +987,27 @@ document.write(`
     <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">frombuffer</span><span class="p">(</span><span class="n">device</span><span class="o">.</span><span class="n">queue</span><span class="o">.</span><span class="n">read_buffer</span><span class="p">(</span><span class="n">out</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint32</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_is_software_adapter</span><span class="p">(</span><span class="n">adapter</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Whether ``adapter`` emulates a GPU on the CPU (lavapipe, SwiftShader, WARP).</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    adapter : wgpu.GPUAdapter</span>
-<span class="sd">        WebGPU adapter.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    software : bool</span>
-<span class="sd">    """</span>
-    <span class="n">adapter_type</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">adapter</span><span class="o">.</span><span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"adapter_type"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">adapter_type</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"cpu"</span><span class="p">,</span> <span class="s2">"software"</span><span class="p">)</span>
-
-
 <span class="k">def</span><span class="w"> </span><span class="nf">_request_device</span><span class="p">():</span>
-    <span class="n">adapter</span> <span class="o">=</span> <span class="n">wgpu</span><span class="o">.</span><span class="n">gpu</span><span class="o">.</span><span class="n">request_adapter_sync</span><span class="p">(</span><span class="n">power_preference</span><span class="o">=</span><span class="s2">"high-performance"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">adapter</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"No WebGPU adapter found"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">_is_software_adapter</span><span class="p">(</span><span class="n">adapter</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"WebGPU adapter </span><span class="si">{</span><span class="n">adapter</span><span class="o">.</span><span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'device'</span><span class="p">,</span><span class="w"> </span><span class="s1">'unknown'</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> is a "</span>
-            <span class="s2">"software (CPU) implementation; the Cython tracker is faster."</span>
-        <span class="p">)</span>
-    <span class="k">if</span> <span class="s2">"subgroup"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">adapter</span><span class="o">.</span><span class="n">features</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-            <span class="s2">"WebGPU adapter does not support subgroup operations, which the "</span>
-            <span class="s2">"GPU tracker kernel requires. Upgrade your GPU driver or use "</span>
-            <span class="s2">"another backend."</span>
-        <span class="p">)</span>
-    <span class="n">features</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"subgroup"</span><span class="p">]</span>
-    <span class="k">if</span> <span class="s2">"subgroup-barrier"</span> <span class="ow">in</span> <span class="n">adapter</span><span class="o">.</span><span class="n">features</span><span class="p">:</span>
-        <span class="n">features</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"subgroup-barrier"</span><span class="p">)</span>
-    <span class="c1"># the spec default limits (256 MB buffers) are too small for whole-brain PMFs</span>
-    <span class="n">device</span> <span class="o">=</span> <span class="n">adapter</span><span class="o">.</span><span class="n">request_device_sync</span><span class="p">(</span>
-        <span class="n">required_features</span><span class="o">=</span><span class="n">features</span><span class="p">,</span>
-        <span class="n">required_limits</span><span class="o">=</span><span class="p">{</span>
-            <span class="s2">"max-buffer-size"</span><span class="p">:</span> <span class="n">adapter</span><span class="o">.</span><span class="n">limits</span><span class="p">[</span><span class="s2">"max-buffer-size"</span><span class="p">],</span>
-            <span class="s2">"max-storage-buffer-binding-size"</span><span class="p">:</span> <span class="n">adapter</span><span class="o">.</span><span class="n">limits</span><span class="p">[</span>
-                <span class="s2">"max-storage-buffer-binding-size"</span>
-            <span class="p">],</span>
-        <span class="p">},</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="n">request_device</span><span class="p">(</span>
+        <span class="n">features</span><span class="o">=</span><span class="p">(</span><span class="s2">"subgroup"</span><span class="p">,),</span> <span class="n">optional_features</span><span class="o">=</span><span class="p">(</span><span class="s2">"subgroup-barrier"</span><span class="p">,)</span>
     <span class="p">)</span>
     <span class="n">size</span> <span class="o">=</span> <span class="n">_subgroup_size</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">size</span> <span class="o">!=</span> <span class="n">THREADS_PER_STREAMLINE</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"WebGPU adapter </span><span class="si">{</span><span class="nb">getattr</span><span class="p">(</span><span class="n">adapter</span><span class="o">.</span><span class="n">info</span><span class="p">,</span><span class="w"> </span><span class="s1">'device'</span><span class="p">,</span><span class="w"> </span><span class="s1">'unknown'</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> runs "</span>
+            <span class="sa">f</span><span class="s2">"WebGPU adapter </span><span class="si">{</span><span class="n">device</span><span class="o">.</span><span class="n">adapter_info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'device'</span><span class="p">,</span><span class="w"> </span><span class="s1">'unknown'</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> runs "</span>
             <span class="sa">f</span><span class="s2">"subgroups of </span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2"> threads, but the GPU tracker kernel needs "</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">THREADS_PER_STREAMLINE</span><span class="si">}</span><span class="s2">. Use another backend."</span>
         <span class="p">)</span>
-    <span class="k">return</span> <span class="n">adapter</span><span class="p">,</span> <span class="n">device</span>
+    <span class="k">return</span> <span class="n">device</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_setup_device</span><span class="p">():</span>
-    <span class="n">adapter</span><span class="p">,</span> <span class="n">device</span> <span class="o">=</span> <span class="n">_request_device</span><span class="p">()</span>
-    <span class="n">info</span> <span class="o">=</span> <span class="n">adapter</span><span class="o">.</span><span class="n">info</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="n">_request_device</span><span class="p">()</span>
+    <span class="n">info</span> <span class="o">=</span> <span class="n">device</span><span class="o">.</span><span class="n">adapter_info</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
         <span class="s2">"WebGPU GPU tracker on </span><span class="si">%s</span><span class="s2"> (</span><span class="si">%s</span><span class="s2">)"</span><span class="p">,</span>
-        <span class="nb">getattr</span><span class="p">(</span><span class="n">info</span><span class="p">,</span> <span class="s2">"device"</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">),</span>
-        <span class="nb">getattr</span><span class="p">(</span><span class="n">info</span><span class="p">,</span> <span class="s2">"backend_type"</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">),</span>
+        <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"device"</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">),</span>
+        <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"backend_type"</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">),</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">device</span>
 
