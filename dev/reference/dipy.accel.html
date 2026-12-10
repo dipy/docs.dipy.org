@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>accel &#8212; dipy 1.13.0.dev0+git20261210.a2d3ed2 documentation</title>
+    <title>accel &#8212; dipy 1.13.0.dev0+git20261210.5de3d60 documentation</title>
   
   
   
@@ -45,7 +45,7 @@
   
 <link rel="stylesheet" href="../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../_static/documentation_options.js?v=0961abc3"></script>
+    <script src="../_static/documentation_options.js?v=4be3dda8"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -921,9 +921,41 @@ document.write(`
 </tbody>
 </table>
 </div>
+<section id="module-dipy.accel.multiproc">
+<span id="module-accel-multiproc"></span><h2>Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.multiproc</span></code><a class="headerlink" href="#module-dipy.accel.multiproc" title="Link to this heading">#</a></h2>
+<p>Function for determining the effective number of processes to be used.</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.multiproc.determine_num_processes" title="dipy.accel.multiproc.determine_num_processes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">determine_num_processes</span></code></a>(num_processes)</p></td>
+<td><p>Determine the effective number of processes for parallelization.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.multiproc.get_usable_cpu_affinity" title="dipy.accel.multiproc.get_usable_cpu_affinity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_usable_cpu_affinity</span></code></a>()</p></td>
+<td><p>Return the set of CPU core IDs available to the current process.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="module-dipy.accel.parallel">
+<span id="module-accel-parallel"></span><h2>Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.parallel</span></code><a class="headerlink" href="#module-dipy.accel.parallel" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.parallel.threadpool_controller" title="dipy.accel.parallel.threadpool_controller"><code class="xref py py-obj docutils literal notranslate"><span class="pre">threadpool_controller</span></code></a>()</p></td>
+<td><p>Return the process-wide threadpoolctl controller.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.parallel.auto_ray_chunk_size" title="dipy.accel.parallel.auto_ray_chunk_size"><code class="xref py py-obj docutils literal notranslate"><span class="pre">auto_ray_chunk_size</span></code></a>(*, n_jobs, n_gradients)</p></td>
+<td><p>Compute a memory- and efficiency-aware Ray chunk size.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.parallel.paramap" title="dipy.accel.parallel.paramap"><code class="xref py py-obj docutils literal notranslate"><span class="pre">paramap</span></code></a>(func, in_list, *[, out_shape, ...])</p></td>
+<td><p>Maps a function to a list of inputs in parallel.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
 <section id="module-dipy.accel.webgpu">
 <span id="module-accel-webgpu"></span><h2>Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.webgpu</span></code><a class="headerlink" href="#module-dipy.accel.webgpu" title="Link to this heading">#</a></h2>
-<p>WebGPU devices for DIPY’s GPU code (tracking, MeshNet, Skyline).</p>
+<p>WebGPU devices for DIPY’s GPU code (tracking, MeshNet).</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.webgpu.is_software_adapter" title="dipy.accel.webgpu.is_software_adapter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_software_adapter</span></code></a>(adapter)</p></td>
@@ -935,6 +967,218 @@ document.write(`
 </tbody>
 </table>
 </div>
+<section id="determine-num-processes">
+<h3>determine_num_processes<a class="headerlink" href="#determine-num-processes" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.multiproc.determine_num_processes">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.multiproc.</span></span><span class="sig-name descname"><span class="pre">determine_num_processes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">num_processes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/multiproc.html#determine_num_processes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.multiproc.determine_num_processes" title="Link to this definition">#</a></dt>
+<dd><p>Determine the effective number of processes for parallelization.</p>
+<ul class="simple">
+<li><p>For <code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">=</span> <span class="pre">None</span></code>, return the number of cores from
+<code class="docutils literal notranslate"><span class="pre">cpu_count()</span></code>.</p></li>
+<li><p>For <code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, return this value.</p></li>
+<li><p>For <code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>, return <code class="docutils literal notranslate"><span class="pre">cpu_count()</span> <span class="pre">+</span> <span class="pre">num_processes</span> <span class="pre">+</span> <span class="pre">1</span></code>, so
+<code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">=</span> <span class="pre">-1</span></code> uses all cores.</p></li>
+<li><p>For <code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">=</span> <span class="pre">0</span></code>, raise a ValueError.</p></li>
+</ul>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>num_processes</strong><span class="classifier">int or None</span></dt><dd><p>Desired number of processes to be used.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>int</dt><dd><p>Number of processes to use.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="get-usable-cpu-affinity">
+<h3>get_usable_cpu_affinity<a class="headerlink" href="#get-usable-cpu-affinity" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.multiproc.get_usable_cpu_affinity">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.multiproc.</span></span><span class="sig-name descname"><span class="pre">get_usable_cpu_affinity</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/multiproc.html#get_usable_cpu_affinity"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.multiproc.get_usable_cpu_affinity" title="Link to this definition">#</a></dt>
+<dd><p>Return the set of CPU core IDs available to the current process.</p>
+<p><code class="docutils literal notranslate"><span class="pre">os.cpu_count()</span></code> reports every core on the machine, which overcounts on
+an HPC node or in a container where the process is pinned to a subset.
+Sizing a thread or process pool from it then oversubscribes the cores and
+slows the job down. This looks at the affinity mask where the platform
+exposes one, and falls back to the machine core count otherwise.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>cpus</strong><span class="classifier">set of int</span></dt><dd><p>Usable core IDs. Never empty.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="threadpool-controller">
+<h3>threadpool_controller<a class="headerlink" href="#threadpool-controller" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.parallel.threadpool_controller">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.parallel.</span></span><span class="sig-name descname"><span class="pre">threadpool_controller</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/parallel.html#threadpool_controller"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.parallel.threadpool_controller" title="Link to this definition">#</a></dt>
+<dd><p>Return the process-wide threadpoolctl controller.</p>
+<p>The native libraries are only scanned on the first call, not at import.
+Use it to limit BLAS threads around OpenMP kernels that call BLAS from
+each thread, which would otherwise oversubscribe the CPU (e.g. with the
+OpenBLAS shipped in the scipy wheels).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>controller</strong><span class="classifier">threadpoolctl.ThreadpoolController</span></dt><dd><p>Controller over the BLAS and OpenMP libraries loaded in the process.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">dipy.accel.parallel</span><span class="w"> </span><span class="kn">import</span> <span class="n">threadpool_controller</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">threadpool_controller</span><span class="p">()</span><span class="o">.</span><span class="n">limit</span><span class="p">(</span><span class="n">limits</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">user_api</span><span class="o">=</span><span class="s2">"blas"</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">pass</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</section>
+<section id="auto-ray-chunk-size">
+<h3>auto_ray_chunk_size<a class="headerlink" href="#auto-ray-chunk-size" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.parallel.auto_ray_chunk_size">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.parallel.</span></span><span class="sig-name descname"><span class="pre">auto_ray_chunk_size</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_jobs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_gradients</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_vox</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shared_obj_nbytes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ram_fraction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.4</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_efficiency</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_bytes_per_voxel</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">4096</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/parallel.html#auto_ray_chunk_size"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.parallel.auto_ray_chunk_size" title="Link to this definition">#</a></dt>
+<dd><p>Compute a memory- and efficiency-aware Ray chunk size.</p>
+<p>Three constraints are balanced:</p>
+<ul>
+<li><p><strong>Efficiency lower bound</strong> — chunk large enough that Ray task overhead
+stays below <code class="docutils literal notranslate"><span class="pre">min_efficiency</span></code> of total compute time:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>N_min = ray_overhead_ms / (min_efficiency × t_voxel_ms)
+      ≈ 3 ms / (0.10 × 0.015 ms) ≈ 2 000 voxels
+</pre></div>
+</div>
+</li>
+<li><p><strong>Memory upper bound</strong> — all <code class="docutils literal notranslate"><span class="pre">n_jobs</span></code> in-flight chunks fit in the
+available RAM budget:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>N_mem = (available_RAM × ram_fraction − shared_obj_bytes)
+        ────────────────────────────────────────────────────
+                n_jobs × bytes_per_voxel
+</pre></div>
+</div>
+<p>where <code class="docutils literal notranslate"><span class="pre">bytes_per_voxel</span> <span class="pre">=</span> <span class="pre">n_gradients</span> <span class="pre">×</span> <span class="pre">4</span> <span class="pre">+</span> <span class="pre">output_bytes_per_voxel</span></code>.</p>
+</li>
+<li><p><strong>Parallelism upper bound</strong> — several chunks per worker are produced so
+the scheduler can load-balance across workers:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">N_par</span> <span class="o">=</span> <span class="n">n_vox</span> <span class="o">//</span> <span class="p">(</span><span class="n">n_jobs</span> <span class="o">*</span> <span class="mi">8</span><span class="p">)</span>   <span class="p">(</span><span class="n">only</span> <span class="n">applied</span> <span class="n">when</span> <span class="n">n_vox</span> <span class="ow">is</span> <span class="n">given</span><span class="p">)</span>
+</pre></div>
+</div>
+</li>
+</ul>
+<p>Final result: <code class="docutils literal notranslate"><span class="pre">clamp(min(N_mem,</span> <span class="pre">N_par),</span> <span class="pre">lo=N_min)</span></code>.  Available RAM
+is detected via <code class="xref py py-func docutils literal notranslate"><span class="pre">_available_ram()</span></code> (stdlib only, no extra
+dependencies).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>n_jobs</strong><span class="classifier">int</span></dt><dd><p>Number of parallel Ray workers (concurrent in-flight tasks).</p>
+</dd>
+<dt><strong>n_gradients</strong><span class="classifier">int</span></dt><dd><p>Number of diffusion gradients — sets the input chunk byte size.</p>
+</dd>
+<dt><strong>n_vox</strong><span class="classifier">int, optional</span></dt><dd><p>Total number of voxels to fit.  Used to cap chunk size so that
+several chunks per worker are produced.</p>
+</dd>
+<dt><strong>shared_obj_nbytes</strong><span class="classifier">int, optional</span></dt><dd><p>Total bytes already placed in the Ray object store (e.g. the
+simulation library).  Deducted from the available RAM budget.</p>
+</dd>
+<dt><strong>ram_fraction</strong><span class="classifier">float, optional</span></dt><dd><p>Fraction of available RAM to allocate to the Ray object store.</p>
+</dd>
+<dt><strong>min_efficiency</strong><span class="classifier">float, optional</span></dt><dd><p>Target minimum ratio <code class="docutils literal notranslate"><span class="pre">compute_time</span> <span class="pre">/</span> <span class="pre">total_task_time</span></code>.</p>
+</dd>
+<dt><strong>output_bytes_per_voxel</strong><span class="classifier">int, optional</span></dt><dd><p>Estimated output bytes per voxel in the raw result dict returned
+by workers.  Defaults to 4 096 (≈ FORCE with ODF enabled).</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>chunk_size</strong><span class="classifier">int</span></dt><dd></dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="paramap">
+<h3>paramap<a class="headerlink" href="#paramap" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.parallel.paramap">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.parallel.</span></span><span class="sig-name descname"><span class="pre">paramap</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">func</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">in_list</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_shape</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_jobs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'ray'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">backend</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">func_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">clean_spill</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">func_kwargs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shared_objects</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inflight_cap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/parallel.html#paramap"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.parallel.paramap" title="Link to this definition">#</a></dt>
+<dd><p>Maps a function to a list of inputs in parallel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>func</strong><span class="classifier">callable</span></dt><dd><p>The function to apply to each item in the array. Must have the form:
+<code class="docutils literal notranslate"><span class="pre">func(arr,</span> <span class="pre">idx,</span> <span class="pre">*args,</span> <span class="pre">*kwargs)</span></code> where arr is an ndarray and idx is
+an index into that array (a tuple). The Return of <cite>func</cite> needs to be
+one item (e.g. float, int) per input item.</p>
+</dd>
+<dt><strong>in_list</strong><span class="classifier">list</span></dt><dd><p>A sequence of items each of which can be an input to <code class="docutils literal notranslate"><span class="pre">func</span></code>.</p>
+</dd>
+<dt><strong>out_shape</strong><span class="classifier">tuple, optional</span></dt><dd><p>The shape of the output array. If not specified, the output shape will
+be <cite>(len(in_list),)</cite>.</p>
+</dd>
+<dt><strong>n_jobs</strong><span class="classifier">int, optional</span></dt><dd><p>The number of jobs to perform in parallel. Use -1 to use all but one
+cpu.</p>
+</dd>
+<dt><strong>engine</strong><span class="classifier">str, optional</span></dt><dd><p>{“dask”, “joblib”, “ray”, “serial”}
+The last one is useful for debugging – runs the code without any
+parallelization.</p>
+</dd>
+<dt><strong>backend</strong><span class="classifier">str, optional</span></dt><dd><p>The joblib or dask backend to use. For joblib the options are “loky”,
+“threading”, and “multiprocessing”. For dask the options are
+“threading” and “multiprocessing”.</p>
+</dd>
+<dt><strong>clean_spill</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, clean up the spill directory after the computation is done.
+Only applies to “ray” engine.</p>
+</dd>
+<dt><strong>func_args</strong><span class="classifier">list, optional</span></dt><dd><p>Positional arguments to <cite>func</cite>.</p>
+</dd>
+<dt><strong>func_kwargs</strong><span class="classifier">dict or sequence, optional</span></dt><dd><p>Keyword arguments to <cite>func</cite> or sequence of keyword arguments
+to <cite>func</cite>: one item for each item in the input list.</p>
+</dd>
+<dt><strong>shared_objects</strong><span class="classifier">dict, optional</span></dt><dd><p>Dictionary of <code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">array}</span></code> to place in the Ray object store
+once via <code class="docutils literal notranslate"><span class="pre">ray.put()</span></code>.  Each <code class="docutils literal notranslate"><span class="pre">ObjectRef</span></code> is then passed to
+workers as a direct top-level keyword argument prefixed with
+<code class="docutils literal notranslate"><span class="pre">_sobj_</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">_sobj__index</span></code>).  Ray auto-resolves top-level
+<code class="docutils literal notranslate"><span class="pre">ObjectRef</span></code> arguments before invoking the worker — no explicit
+<code class="docutils literal notranslate"><span class="pre">ray.get()</span></code> is required on the worker side.  Only used with the
+<code class="docutils literal notranslate"><span class="pre">&quot;ray&quot;</span></code> engine; ignored for other engines.</p>
+</dd>
+<dt><strong>inflight_cap</strong><span class="classifier">int, optional</span></dt><dd><p>Maximum number of pending Ray tasks before draining results.
+Limits memory pressure when processing many chunks.
+Only used with the <code class="docutils literal notranslate"><span class="pre">&quot;ray&quot;</span></code> engine; ignored for other engines.
+When None, all tasks are submitted at once.</p>
+</dd>
+<dt><strong>verbose</strong><span class="classifier">bool, optional</span></dt><dd><p>Show a tqdm progress bar while processing chunks.</p>
+</dd>
+<dt><strong>kwargs</strong><span class="classifier">dict, optional</span></dt><dd><p>Additional arguments to pass to either joblib.Parallel
+or dask.compute, or ray.remote depending on the engine used.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ndarray of identical shape to <cite>arr</cite></dt><dd></dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
 <section id="is-software-adapter">
 <h3>is_software_adapter<a class="headerlink" href="#is-software-adapter" title="Link to this heading">#</a></h3>
 <dl class="py function">
@@ -1042,7 +1286,29 @@ whole-brain volumes.</p>
   </div>
   <nav class="bd-toc-nav page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.accel.multiproc">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.multiproc</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.accel.parallel">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.parallel</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.accel.webgpu">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.webgpu</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#determine-num-processes">determine_num_processes</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.multiproc.determine_num_processes"><code class="docutils literal notranslate"><span class="pre">determine_num_processes()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#get-usable-cpu-affinity">get_usable_cpu_affinity</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.multiproc.get_usable_cpu_affinity"><code class="docutils literal notranslate"><span class="pre">get_usable_cpu_affinity()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#threadpool-controller">threadpool_controller</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.parallel.threadpool_controller"><code class="docutils literal notranslate"><span class="pre">threadpool_controller()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#auto-ray-chunk-size">auto_ray_chunk_size</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.parallel.auto_ray_chunk_size"><code class="docutils literal notranslate"><span class="pre">auto_ray_chunk_size()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#paramap">paramap</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.parallel.paramap"><code class="docutils literal notranslate"><span class="pre">paramap()</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#is-software-adapter">is_software_adapter</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu.is_software_adapter"><code class="docutils literal notranslate"><span class="pre">is_software_adapter()</span></code></a></li>
 </ul>
