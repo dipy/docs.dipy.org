@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>accel &#8212; dipy 1.13.0.dev0+git20261215.407e5bc documentation</title>
+    <title>accel &#8212; dipy 1.13.0.dev0+git20261215.4c2fac6 documentation</title>
   
   
   
@@ -45,7 +45,7 @@
   
 <link rel="stylesheet" href="../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../_static/documentation_options.js?v=2690eb8c"></script>
+    <script src="../_static/documentation_options.js?v=8c30e5b1"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -955,7 +955,7 @@ document.write(`
 </section>
 <section id="module-dipy.accel.webgpu">
 <span id="module-accel-webgpu"></span><h2>Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.webgpu</span></code><a class="headerlink" href="#module-dipy.accel.webgpu" title="Link to this heading">#</a></h2>
-<p>WebGPU devices for DIPY’s GPU code (tracking, MeshNet).</p>
+<p>WebGPU devices for DIPY’s GPU code (tracking, MeshNet, FFTs, Gibbs).</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.webgpu.is_software_adapter" title="dipy.accel.webgpu.is_software_adapter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_software_adapter</span></code></a>(adapter)</p></td>
@@ -963,6 +963,87 @@ document.write(`
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.webgpu.request_device" title="dipy.accel.webgpu.request_device"><code class="xref py py-obj docutils literal notranslate"><span class="pre">request_device</span></code></a>(*[, features, ...])</p></td>
 <td><p>Request a WebGPU device on the most powerful GPU available.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.webgpu.find_device" title="dipy.accel.webgpu.find_device"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_device</span></code></a>(*[, features, ...])</p></td>
+<td><p>Request a WebGPU device as <a class="reference internal" href="#dipy.accel.webgpu.request_device" title="dipy.accel.webgpu.request_device"><code class="xref py py-func docutils literal notranslate"><span class="pre">request_device()</span></code></a>, or return None.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.webgpu.default_device" title="dipy.accel.webgpu.default_device"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_device</span></code></a>(*[, required])</p></td>
+<td><p>Return the WebGPU device shared by DIPY's GPU functions.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.webgpu.encode_dispatch" title="dipy.accel.webgpu.encode_dispatch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">encode_dispatch</span></code></a>(encoder, pipeline, buffers, ...)</p></td>
+<td><p>Record one compute pass of <code class="docutils literal notranslate"><span class="pre">pipeline</span></code> into <code class="docutils literal notranslate"><span class="pre">encoder</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="module-dipy.accel.webgpu_fft">
+<span id="module-accel-webgpu-fft"></span><h2>Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.webgpu_fft</span></code><a class="headerlink" href="#module-dipy.accel.webgpu_fft" title="Link to this heading">#</a></h2>
+<p>Batched FFTs on WebGPU.</p>
+<p>Three layers, each usable on its own:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#dipy.accel.webgpu_fft.stockham_wgsl" title="dipy.accel.webgpu_fft.stockham_wgsl"><code class="xref py py-func docutils literal notranslate"><span class="pre">stockham_wgsl()</span></code></a> generates the WGSL of an FFT that runs inside one
+workgroup, to fuse into other kernels (as the Gibbs ringing removal does).</p></li>
+<li><p><a class="reference internal" href="#dipy.accel.webgpu_fft.encode_fft" title="dipy.accel.webgpu_fft.encode_fft"><code class="xref py py-func docutils literal notranslate"><span class="pre">encode_fft()</span></code></a> records an FFT along one axis of an array held in a GPU
+buffer, so that several transforms and other passes share one submission.</p></li>
+<li><p><a class="reference internal" href="#dipy.accel.webgpu_fft.fft" title="dipy.accel.webgpu_fft.fft"><code class="xref py py-func docutils literal notranslate"><span class="pre">fft()</span></code></a>, <a class="reference internal" href="#dipy.accel.webgpu_fft.ifft" title="dipy.accel.webgpu_fft.ifft"><code class="xref py py-func docutils literal notranslate"><span class="pre">ifft()</span></code></a>, <a class="reference internal" href="#dipy.accel.webgpu_fft.fft2" title="dipy.accel.webgpu_fft.fft2"><code class="xref py py-func docutils literal notranslate"><span class="pre">fft2()</span></code></a>, <a class="reference internal" href="#dipy.accel.webgpu_fft.ifft2" title="dipy.accel.webgpu_fft.ifft2"><code class="xref py py-func docutils literal notranslate"><span class="pre">ifft2()</span></code></a>, <a class="reference internal" href="#dipy.accel.webgpu_fft.fftn" title="dipy.accel.webgpu_fft.fftn"><code class="xref py py-func docutils literal notranslate"><span class="pre">fftn()</span></code></a>,
+<a class="reference internal" href="#dipy.accel.webgpu_fft.ifftn" title="dipy.accel.webgpu_fft.ifftn"><code class="xref py py-func docutils literal notranslate"><span class="pre">ifftn()</span></code></a>, <a class="reference internal" href="#dipy.accel.webgpu_fft.rfft" title="dipy.accel.webgpu_fft.rfft"><code class="xref py py-func docutils literal notranslate"><span class="pre">rfft()</span></code></a> and <a class="reference internal" href="#dipy.accel.webgpu_fft.irfft" title="dipy.accel.webgpu_fft.irfft"><code class="xref py py-func docutils literal notranslate"><span class="pre">irfft()</span></code></a> transform numpy arrays, with
+the arguments of their <code class="xref py py-mod docutils literal notranslate"><span class="pre">scipy.fft</span></code> namesakes.</p></li>
+</ul>
+<p>Transforms run in single precision. Each line of a transform is loaded once
+into workgroup memory, where every stage of a mixed-radix Stockham FFT runs
+with twiddle factors computed in double precision on the host, as VkFFT
+does. Lengths are limited to <code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_LENGTH</span></code>; lengths with a large prime
+factor are slow, as that factor is transformed directly.</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.factorize" title="dipy.accel.webgpu_fft.factorize"><code class="xref py py-obj docutils literal notranslate"><span class="pre">factorize</span></code></a>(n)</p></td>
+<td><p>Return the radices of the stages of an FFT of length <code class="docutils literal notranslate"><span class="pre">n</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.twiddles" title="dipy.accel.webgpu_fft.twiddles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">twiddles</span></code></a>(n)</p></td>
+<td><p>Return <code class="docutils literal notranslate"><span class="pre">exp(-2</span> <span class="pre">i</span> <span class="pre">pi</span> <span class="pre">k</span> <span class="pre">/</span> <span class="pre">n)</span></code> for <code class="docutils literal notranslate"><span class="pre">k</span> <span class="pre">&lt;</span> <span class="pre">n</span></code>, computed in double precision.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.workgroup_size" title="dipy.accel.webgpu_fft.workgroup_size"><code class="xref py py-obj docutils literal notranslate"><span class="pre">workgroup_size</span></code></a>(n)</p></td>
+<td><p>Return the workgroup size of the kernels transforming lines of length <code class="docutils literal notranslate"><span class="pre">n</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.stockham_wgsl" title="dipy.accel.webgpu_fft.stockham_wgsl"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stockham_wgsl</span></code></a>(n)</p></td>
+<td><p>Return the WGSL of a forward FFT of length <code class="docutils literal notranslate"><span class="pre">n</span></code> run by one workgroup.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.check_length" title="dipy.accel.webgpu_fft.check_length"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_length</span></code></a>(n)</p></td>
+<td><p>Raise a ValueError if lines of length <code class="docutils literal notranslate"><span class="pre">n</span></code> cannot be transformed.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.twiddle_buffer" title="dipy.accel.webgpu_fft.twiddle_buffer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">twiddle_buffer</span></code></a>(device, n)</p></td>
+<td><p>Return a storage buffer holding <a class="reference internal" href="#dipy.accel.webgpu_fft.twiddles" title="dipy.accel.webgpu_fft.twiddles"><code class="xref py py-func docutils literal notranslate"><span class="pre">twiddles()</span></code></a> of <code class="docutils literal notranslate"><span class="pre">n</span></code> on <code class="docutils literal notranslate"><span class="pre">device</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.line_params" title="dipy.accel.webgpu_fft.line_params"><code class="xref py py-obj docutils literal notranslate"><span class="pre">line_params</span></code></a>(shape, axis)</p></td>
+<td><p>Return the lines along <code class="docutils literal notranslate"><span class="pre">axis</span></code> of a C-contiguous array of <code class="docutils literal notranslate"><span class="pre">shape</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.encode_fft" title="dipy.accel.webgpu_fft.encode_fft"><code class="xref py py-obj docutils literal notranslate"><span class="pre">encode_fft</span></code></a>(encoder, src, dst, *, device, ...)</p></td>
+<td><p>Record an FFT along one axis of an array held in GPU buffers.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.fftn" title="dipy.accel.webgpu_fft.fftn"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fftn</span></code></a>(x, *[, s, axes, norm, device])</p></td>
+<td><p>N-D discrete Fourier transform, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.fftn()</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.ifftn" title="dipy.accel.webgpu_fft.ifftn"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ifftn</span></code></a>(x, *[, s, axes, norm, device])</p></td>
+<td><p>N-D inverse discrete Fourier transform, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.ifftn()</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.fft2" title="dipy.accel.webgpu_fft.fft2"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fft2</span></code></a>(x, *[, s, axes, norm, device])</p></td>
+<td><p>2-D discrete Fourier transform, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.fft2()</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.ifft2" title="dipy.accel.webgpu_fft.ifft2"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ifft2</span></code></a>(x, *[, s, axes, norm, device])</p></td>
+<td><p>2-D inverse discrete Fourier transform, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.ifft2()</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.fft" title="dipy.accel.webgpu_fft.fft"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fft</span></code></a>(x, *[, n, axis, norm, device])</p></td>
+<td><p>1-D discrete Fourier transform, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.fft()</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.ifft" title="dipy.accel.webgpu_fft.ifft"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ifft</span></code></a>(x, *[, n, axis, norm, device])</p></td>
+<td><p>1-D inverse discrete Fourier transform, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.ifft()</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.rfft" title="dipy.accel.webgpu_fft.rfft"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rfft</span></code></a>(x, *[, n, axis, norm, device])</p></td>
+<td><p>1-D discrete Fourier transform of a real input, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.rfft()</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.webgpu_fft.irfft" title="dipy.accel.webgpu_fft.irfft"><code class="xref py py-obj docutils literal notranslate"><span class="pre">irfft</span></code></a>(x, *[, n, axis, norm, device])</p></td>
+<td><p>Inverse of <a class="reference internal" href="#dipy.accel.webgpu_fft.rfft" title="dipy.accel.webgpu_fft.rfft"><code class="xref py py-func docutils literal notranslate"><span class="pre">rfft()</span></code></a>, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.irfft()</span></code>.</p></td>
 </tr>
 </tbody>
 </table>
@@ -1237,6 +1318,476 @@ whole-brain volumes.</p>
 </dd></dl>
 
 </section>
+<section id="find-device">
+<h3>find_device<a class="headerlink" href="#find-device" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu.find_device">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu.</span></span><span class="sig-name descname"><span class="pre">find_device</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">features</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">optional_features</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">allow_software</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu.html#find_device"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu.find_device" title="Link to this definition">#</a></dt>
+<dd><p>Request a WebGPU device as <a class="reference internal" href="#dipy.accel.webgpu.request_device" title="dipy.accel.webgpu.request_device"><code class="xref py py-func docutils literal notranslate"><span class="pre">request_device()</span></code></a>, or return None.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>features</strong><span class="classifier">sequence of str, optional</span></dt><dd><p>Features the device must support.</p>
+</dd>
+<dt><strong>optional_features</strong><span class="classifier">sequence of str, optional</span></dt><dd><p>Features enabled when the adapter supports them.</p>
+</dd>
+<dt><strong>allow_software</strong><span class="classifier">bool, optional</span></dt><dd><p>Whether to accept an adapter that emulates a GPU on the CPU.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>device</strong><span class="classifier">wgpu.GPUDevice or None</span></dt><dd><p>None, with the reason logged, if <code class="docutils literal notranslate"><span class="pre">wgpu</span></code> is not installed or no
+suitable adapter is found.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="default-device">
+<h3>default_device<a class="headerlink" href="#default-device" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu.default_device">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu.</span></span><span class="sig-name descname"><span class="pre">default_device</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">required</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu.html#default_device"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu.default_device" title="Link to this definition">#</a></dt>
+<dd><p>Return the WebGPU device shared by DIPY’s GPU functions.</p>
+<p>Pipelines and constant buffers are cached per device, so functions that
+take <code class="docutils literal notranslate"><span class="pre">device=None</span></code> use this one rather than requesting a new device on
+each call.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>required</strong><span class="classifier">bool, optional</span></dt><dd><p>Whether to raise when no GPU is available, rather than return None.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>device</strong><span class="classifier">wgpu.GPUDevice or None</span></dt><dd></dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>RuntimeError</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">required</span></code> and no GPU is available.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="encode-dispatch">
+<h3>encode_dispatch<a class="headerlink" href="#encode-dispatch" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu.encode_dispatch">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu.</span></span><span class="sig-name descname"><span class="pre">encode_dispatch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">encoder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pipeline</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">buffers</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_workgroups</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu.html#encode_dispatch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu.encode_dispatch" title="Link to this definition">#</a></dt>
+<dd><p>Record one compute pass of <code class="docutils literal notranslate"><span class="pre">pipeline</span></code> into <code class="docutils literal notranslate"><span class="pre">encoder</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>encoder</strong><span class="classifier">wgpu.GPUCommandEncoder</span></dt><dd><p>Command encoder that records the pass.</p>
+</dd>
+<dt><strong>pipeline</strong><span class="classifier">wgpu.GPUComputePipeline</span></dt><dd><p>Pipeline whose bind group 0 is filled with <code class="docutils literal notranslate"><span class="pre">buffers</span></code>.</p>
+</dd>
+<dt><strong>buffers</strong><span class="classifier">dict</span></dt><dd><p>Buffer bound to each binding index of group 0.</p>
+</dd>
+<dt><strong>device</strong><span class="classifier">wgpu.GPUDevice</span></dt><dd><p>Device owning the pipeline and the buffers.</p>
+</dd>
+<dt><strong>n_workgroups</strong><span class="classifier">int</span></dt><dd><p>Workgroups to run, split over two grid dimensions when there are
+more than one dimension allows (65535).</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="factorize">
+<h3>factorize<a class="headerlink" href="#factorize" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.factorize">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">factorize</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#factorize"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.factorize" title="Link to this definition">#</a></dt>
+<dd><p>Return the radices of the stages of an FFT of length <code class="docutils literal notranslate"><span class="pre">n</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>n</strong><span class="classifier">int</span></dt><dd><p>Transform length.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>radices</strong><span class="classifier">list of int</span></dt><dd><p>Factors of <code class="docutils literal notranslate"><span class="pre">n</span></code>: 4s, then 2s, then odd primes.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="twiddles">
+<h3>twiddles<a class="headerlink" href="#twiddles" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.twiddles">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">twiddles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#twiddles"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.twiddles" title="Link to this definition">#</a></dt>
+<dd><p>Return <code class="docutils literal notranslate"><span class="pre">exp(-2</span> <span class="pre">i</span> <span class="pre">pi</span> <span class="pre">k</span> <span class="pre">/</span> <span class="pre">n)</span></code> for <code class="docutils literal notranslate"><span class="pre">k</span> <span class="pre">&lt;</span> <span class="pre">n</span></code>, computed in double precision.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>n</strong><span class="classifier">int</span></dt><dd><p>Transform length.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>twiddles</strong><span class="classifier">ndarray (n,) of complex64</span></dt><dd></dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="workgroup-size">
+<h3>workgroup_size<a class="headerlink" href="#workgroup-size" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.workgroup_size">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">workgroup_size</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#workgroup_size"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.workgroup_size" title="Link to this definition">#</a></dt>
+<dd><p>Return the workgroup size of the kernels transforming lines of length <code class="docutils literal notranslate"><span class="pre">n</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>n</strong><span class="classifier">int</span></dt><dd><p>Transform length.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>size</strong><span class="classifier">int</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">n</span></code> rounded up to a multiple of 32, at most 256.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="stockham-wgsl">
+<h3>stockham_wgsl<a class="headerlink" href="#stockham-wgsl" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.stockham_wgsl">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">stockham_wgsl</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#stockham_wgsl"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.stockham_wgsl" title="Link to this definition">#</a></dt>
+<dd><p>Return the WGSL of a forward FFT of length <code class="docutils literal notranslate"><span class="pre">n</span></code> run by one workgroup.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>n</strong><span class="classifier">int</span></dt><dd><p>Transform length.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>code</strong><span class="classifier">str</span></dt><dd><p>WGSL statements reading <code class="docutils literal notranslate"><span class="pre">buf0</span></code> and ending with a workgroup barrier.
+They need <code class="docutils literal notranslate"><span class="pre">lid</span></code>, constants <code class="docutils literal notranslate"><span class="pre">N</span></code>, <code class="docutils literal notranslate"><span class="pre">WG</span></code>, <code class="docutils literal notranslate"><span class="pre">TPT</span> <span class="pre">=</span> <span class="pre">ceil(N</span> <span class="pre">/</span> <span class="pre">WG)</span></code>,
+workgroup arrays <code class="docutils literal notranslate"><span class="pre">buf0</span></code>, <code class="docutils literal notranslate"><span class="pre">buf1</span></code>, <code class="docutils literal notranslate"><span class="pre">lut</span></code> (<a class="reference internal" href="#dipy.accel.webgpu_fft.twiddles" title="dipy.accel.webgpu_fft.twiddles"><code class="xref py py-func docutils literal notranslate"><span class="pre">twiddles()</span></code></a>) of
+<code class="docutils literal notranslate"><span class="pre">N</span></code> <code class="docutils literal notranslate"><span class="pre">vec2&lt;f32&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">cmul</span></code> (<code class="xref py py-data docutils literal notranslate"><span class="pre">WGSL_CMUL</span></code>).</p>
+</dd>
+<dt><strong>result</strong><span class="classifier">str</span></dt><dd><p>Name of the workgroup array holding the spectrum, <code class="docutils literal notranslate"><span class="pre">buf0</span></code> or <code class="docutils literal notranslate"><span class="pre">buf1</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="check-length">
+<h3>check_length<a class="headerlink" href="#check-length" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.check_length">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">check_length</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#check_length"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.check_length" title="Link to this definition">#</a></dt>
+<dd><p>Raise a ValueError if lines of length <code class="docutils literal notranslate"><span class="pre">n</span></code> cannot be transformed.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>n</strong><span class="classifier">int</span></dt><dd><p>Transform length.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="twiddle-buffer">
+<h3>twiddle_buffer<a class="headerlink" href="#twiddle-buffer" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.twiddle_buffer">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">twiddle_buffer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">device</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#twiddle_buffer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.twiddle_buffer" title="Link to this definition">#</a></dt>
+<dd><p>Return a storage buffer holding <a class="reference internal" href="#dipy.accel.webgpu_fft.twiddles" title="dipy.accel.webgpu_fft.twiddles"><code class="xref py py-func docutils literal notranslate"><span class="pre">twiddles()</span></code></a> of <code class="docutils literal notranslate"><span class="pre">n</span></code> on <code class="docutils literal notranslate"><span class="pre">device</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>device</strong><span class="classifier">wgpu.GPUDevice</span></dt><dd><p>Device owning the buffer.</p>
+</dd>
+<dt><strong>n</strong><span class="classifier">int</span></dt><dd><p>Transform length.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>buffer</strong><span class="classifier">wgpu.GPUBuffer</span></dt><dd></dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="line-params">
+<h3>line_params<a class="headerlink" href="#line-params" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.line_params">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">line_params</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#line_params"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.line_params" title="Link to this definition">#</a></dt>
+<dd><p>Return the lines along <code class="docutils literal notranslate"><span class="pre">axis</span></code> of a C-contiguous array of <code class="docutils literal notranslate"><span class="pre">shape</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>shape</strong><span class="classifier">tuple of int</span></dt><dd><p>Array shape.</p>
+</dd>
+<dt><strong>axis</strong><span class="classifier">int</span></dt><dd><p>Axis of the lines.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>lines</strong><span class="classifier">int</span></dt><dd><p>Number of lines.</p>
+</dd>
+<dt><strong>inner</strong><span class="classifier">int</span></dt><dd><p>Distance between two consecutive elements of a line, in elements.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="encode-fft">
+<h3>encode_fft<a class="headerlink" href="#encode-fft" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.encode_fft">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">encode_fft</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">encoder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">src</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dst</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inverse</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">magnitude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#encode_fft"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.encode_fft" title="Link to this definition">#</a></dt>
+<dd><p>Record an FFT along one axis of an array held in GPU buffers.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>encoder</strong><span class="classifier">wgpu.GPUCommandEncoder</span></dt><dd><p>Command encoder that records the transform.</p>
+</dd>
+<dt><strong>src</strong><span class="classifier">wgpu.GPUBuffer or tuple of two wgpu.GPUBuffer</span></dt><dd><p>C-contiguous complex64 array, or two float32 arrays <code class="docutils literal notranslate"><span class="pre">a</span></code> and <code class="docutils literal notranslate"><span class="pre">b</span></code>
+transformed as <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">+</span> <span class="pre">i</span> <span class="pre">b</span></code>.</p>
+</dd>
+<dt><strong>dst</strong><span class="classifier">wgpu.GPUBuffer</span></dt><dd><p>Complex64 output array, float32 if <code class="docutils literal notranslate"><span class="pre">magnitude</span></code>; not <code class="docutils literal notranslate"><span class="pre">src</span></code>.</p>
+</dd>
+<dt><strong>device</strong><span class="classifier">wgpu.GPUDevice</span></dt><dd><p>Device owning the buffers.</p>
+</dd>
+<dt><strong>shape</strong><span class="classifier">tuple of int</span></dt><dd><p>Array shape.</p>
+</dd>
+<dt><strong>axis</strong><span class="classifier">int</span></dt><dd><p>Axis transformed.</p>
+</dd>
+<dt><strong>inverse</strong><span class="classifier">bool, optional</span></dt><dd><p>Whether to compute the unscaled inverse transform.</p>
+</dd>
+<dt><strong>scale</strong><span class="classifier">float, optional</span></dt><dd><p>Factor applied to the result.</p>
+</dd>
+<dt><strong>magnitude</strong><span class="classifier">bool, optional</span></dt><dd><p>Whether to store the magnitude of the result.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="fftn">
+<h3>fftn<a class="headerlink" href="#fftn" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.fftn">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">fftn</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#fftn"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.fftn" title="Link to this definition">#</a></dt>
+<dd><p>N-D discrete Fourier transform, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.fftn()</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>x</strong><span class="classifier">array_like</span></dt><dd><p>Input array, cast to complex64.</p>
+</dd>
+<dt><strong>s</strong><span class="classifier">sequence of int, optional</span></dt><dd><p>Length of each transformed axis: the input is cropped or zero-padded.</p>
+</dd>
+<dt><strong>axes</strong><span class="classifier">sequence of int, optional</span></dt><dd><p>Axes transformed: all, or the last <code class="docutils literal notranslate"><span class="pre">len(s)</span></code> ones when <code class="docutils literal notranslate"><span class="pre">s</span></code> is given.</p>
+</dd>
+<dt><strong>norm</strong><span class="classifier">{“backward”, “ortho”, “forward”}, optional</span></dt><dd><p>Normalization mode, see <code class="xref py py-mod docutils literal notranslate"><span class="pre">scipy.fft</span></code>.</p>
+</dd>
+<dt><strong>device</strong><span class="classifier">wgpu.GPUDevice, optional</span></dt><dd><p>Device running the transform: <a class="reference internal" href="#dipy.accel.webgpu.default_device" title="dipy.accel.webgpu.default_device"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.accel.webgpu.default_device()</span></code></a>
+when not given.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>out</strong><span class="classifier">ndarray of complex64</span></dt><dd></dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="ifftn">
+<h3>ifftn<a class="headerlink" href="#ifftn" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.ifftn">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">ifftn</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#ifftn"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.ifftn" title="Link to this definition">#</a></dt>
+<dd><p>N-D inverse discrete Fourier transform, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.ifftn()</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>x</strong><span class="classifier">array_like</span></dt><dd><p>Input array, cast to complex64.</p>
+</dd>
+<dt><strong>s</strong><span class="classifier">sequence of int, optional</span></dt><dd><p>Length of each transformed axis: the input is cropped or zero-padded.</p>
+</dd>
+<dt><strong>axes</strong><span class="classifier">sequence of int, optional</span></dt><dd><p>Axes transformed: all, or the last <code class="docutils literal notranslate"><span class="pre">len(s)</span></code> ones when <code class="docutils literal notranslate"><span class="pre">s</span></code> is given.</p>
+</dd>
+<dt><strong>norm</strong><span class="classifier">{“backward”, “ortho”, “forward”}, optional</span></dt><dd><p>Normalization mode, see <code class="xref py py-mod docutils literal notranslate"><span class="pre">scipy.fft</span></code>.</p>
+</dd>
+<dt><strong>device</strong><span class="classifier">wgpu.GPUDevice, optional</span></dt><dd><p>Device running the transform: <a class="reference internal" href="#dipy.accel.webgpu.default_device" title="dipy.accel.webgpu.default_device"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.accel.webgpu.default_device()</span></code></a>
+when not given.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>out</strong><span class="classifier">ndarray of complex64</span></dt><dd></dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="fft2">
+<h3>fft2<a class="headerlink" href="#fft2" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.fft2">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">fft2</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(-2,</span> <span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#fft2"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.fft2" title="Link to this definition">#</a></dt>
+<dd><p>2-D discrete Fourier transform, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.fft2()</span></code>.</p>
+<p>See <a class="reference internal" href="#dipy.accel.webgpu_fft.fftn" title="dipy.accel.webgpu_fft.fftn"><code class="xref py py-func docutils literal notranslate"><span class="pre">fftn()</span></code></a> for the parameters and the result.</p>
+</dd></dl>
+
+</section>
+<section id="ifft2">
+<h3>ifft2<a class="headerlink" href="#ifft2" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.ifft2">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">ifft2</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(-2,</span> <span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#ifft2"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.ifft2" title="Link to this definition">#</a></dt>
+<dd><p>2-D inverse discrete Fourier transform, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.ifft2()</span></code>.</p>
+<p>See <a class="reference internal" href="#dipy.accel.webgpu_fft.ifftn" title="dipy.accel.webgpu_fft.ifftn"><code class="xref py py-func docutils literal notranslate"><span class="pre">ifftn()</span></code></a> for the parameters and the result.</p>
+</dd></dl>
+
+</section>
+<section id="fft">
+<h3>fft<a class="headerlink" href="#fft" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.fft">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">fft</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#fft"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.fft" title="Link to this definition">#</a></dt>
+<dd><p>1-D discrete Fourier transform, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.fft()</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>x</strong><span class="classifier">array_like</span></dt><dd><p>Input array, cast to complex64.</p>
+</dd>
+<dt><strong>n</strong><span class="classifier">int, optional</span></dt><dd><p>Length of the transformed axis: the input is cropped or zero-padded.</p>
+</dd>
+<dt><strong>axis</strong><span class="classifier">int, optional</span></dt><dd><p>Axis transformed.</p>
+</dd>
+<dt><strong>norm</strong><span class="classifier">{“backward”, “ortho”, “forward”}, optional</span></dt><dd><p>Normalization mode, see <code class="xref py py-mod docutils literal notranslate"><span class="pre">scipy.fft</span></code>.</p>
+</dd>
+<dt><strong>device</strong><span class="classifier">wgpu.GPUDevice, optional</span></dt><dd><p>Device running the transform: <a class="reference internal" href="#dipy.accel.webgpu.default_device" title="dipy.accel.webgpu.default_device"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.accel.webgpu.default_device()</span></code></a>
+when not given.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>out</strong><span class="classifier">ndarray of complex64</span></dt><dd></dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="ifft">
+<h3>ifft<a class="headerlink" href="#ifft" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.ifft">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">ifft</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#ifft"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.ifft" title="Link to this definition">#</a></dt>
+<dd><p>1-D inverse discrete Fourier transform, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.ifft()</span></code>.</p>
+<p>See <a class="reference internal" href="#dipy.accel.webgpu_fft.fft" title="dipy.accel.webgpu_fft.fft"><code class="xref py py-func docutils literal notranslate"><span class="pre">fft()</span></code></a> for the parameters and the result.</p>
+</dd></dl>
+
+</section>
+<section id="rfft">
+<h3>rfft<a class="headerlink" href="#rfft" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.rfft">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">rfft</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#rfft"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.rfft" title="Link to this definition">#</a></dt>
+<dd><p>1-D discrete Fourier transform of a real input, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.rfft()</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>x</strong><span class="classifier">array_like</span></dt><dd><p>Real input array.</p>
+</dd>
+<dt><strong>n</strong><span class="classifier">int, optional</span></dt><dd><p>Length of the transformed axis: the input is cropped or zero-padded.</p>
+</dd>
+<dt><strong>axis</strong><span class="classifier">int, optional</span></dt><dd><p>Axis transformed.</p>
+</dd>
+<dt><strong>norm</strong><span class="classifier">{“backward”, “ortho”, “forward”}, optional</span></dt><dd><p>Normalization mode, see <code class="xref py py-mod docutils literal notranslate"><span class="pre">scipy.fft</span></code>.</p>
+</dd>
+<dt><strong>device</strong><span class="classifier">wgpu.GPUDevice, optional</span></dt><dd><p>Device running the transform: <a class="reference internal" href="#dipy.accel.webgpu.default_device" title="dipy.accel.webgpu.default_device"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.accel.webgpu.default_device()</span></code></a>
+when not given.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>out</strong><span class="classifier">ndarray of complex64</span></dt><dd><p>The <code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">//</span> <span class="pre">2</span> <span class="pre">+</span> <span class="pre">1</span></code> non-negative frequency terms.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="irfft">
+<h3>irfft<a class="headerlink" href="#irfft" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.webgpu_fft.irfft">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.webgpu_fft.</span></span><span class="sig-name descname"><span class="pre">irfft</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/webgpu_fft.html#irfft"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.webgpu_fft.irfft" title="Link to this definition">#</a></dt>
+<dd><p>Inverse of <a class="reference internal" href="#dipy.accel.webgpu_fft.rfft" title="dipy.accel.webgpu_fft.rfft"><code class="xref py py-func docutils literal notranslate"><span class="pre">rfft()</span></code></a>, as <code class="xref py py-func docutils literal notranslate"><span class="pre">scipy.fft.irfft()</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>x</strong><span class="classifier">array_like</span></dt><dd><p>Non-negative frequency terms of a Hermitian spectrum.</p>
+</dd>
+<dt><strong>n</strong><span class="classifier">int, optional</span></dt><dd><p>Length of the output along <code class="docutils literal notranslate"><span class="pre">axis</span></code>: <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">*</span> <span class="pre">(m</span> <span class="pre">-</span> <span class="pre">1)</span></code> for <code class="docutils literal notranslate"><span class="pre">m</span></code> input
+terms when not given.</p>
+</dd>
+<dt><strong>axis</strong><span class="classifier">int, optional</span></dt><dd><p>Axis transformed.</p>
+</dd>
+<dt><strong>norm</strong><span class="classifier">{“backward”, “ortho”, “forward”}, optional</span></dt><dd><p>Normalization mode, see <code class="xref py py-mod docutils literal notranslate"><span class="pre">scipy.fft</span></code>.</p>
+</dd>
+<dt><strong>device</strong><span class="classifier">wgpu.GPUDevice, optional</span></dt><dd><p>Device running the transform: <a class="reference internal" href="#dipy.accel.webgpu.default_device" title="dipy.accel.webgpu.default_device"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.accel.webgpu.default_device()</span></code></a>
+when not given.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>out</strong><span class="classifier">ndarray of float32</span></dt><dd></dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
 </section>
 </section>
 
@@ -1288,7 +1839,8 @@ whole-brain volumes.</p>
     <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.accel.multiproc">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.multiproc</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.accel.parallel">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.parallel</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.accel.webgpu">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.webgpu</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.accel.webgpu">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.webgpu</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.accel.webgpu_fft">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">accel.webgpu_fft</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#determine-num-processes">determine_num_processes</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.multiproc.determine_num_processes"><code class="docutils literal notranslate"><span class="pre">determine_num_processes()</span></code></a></li>
 </ul>
@@ -1315,6 +1867,82 @@ whole-brain volumes.</p>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#request-device">request_device</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu.request_device"><code class="docutils literal notranslate"><span class="pre">request_device()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#find-device">find_device</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu.find_device"><code class="docutils literal notranslate"><span class="pre">find_device()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#default-device">default_device</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu.default_device"><code class="docutils literal notranslate"><span class="pre">default_device()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#encode-dispatch">encode_dispatch</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu.encode_dispatch"><code class="docutils literal notranslate"><span class="pre">encode_dispatch()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#factorize">factorize</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.factorize"><code class="docutils literal notranslate"><span class="pre">factorize()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#twiddles">twiddles</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.twiddles"><code class="docutils literal notranslate"><span class="pre">twiddles()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#workgroup-size">workgroup_size</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.workgroup_size"><code class="docutils literal notranslate"><span class="pre">workgroup_size()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#stockham-wgsl">stockham_wgsl</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.stockham_wgsl"><code class="docutils literal notranslate"><span class="pre">stockham_wgsl()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#check-length">check_length</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.check_length"><code class="docutils literal notranslate"><span class="pre">check_length()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#twiddle-buffer">twiddle_buffer</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.twiddle_buffer"><code class="docutils literal notranslate"><span class="pre">twiddle_buffer()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#line-params">line_params</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.line_params"><code class="docutils literal notranslate"><span class="pre">line_params()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#encode-fft">encode_fft</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.encode_fft"><code class="docutils literal notranslate"><span class="pre">encode_fft()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fftn">fftn</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.fftn"><code class="docutils literal notranslate"><span class="pre">fftn()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#ifftn">ifftn</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.ifftn"><code class="docutils literal notranslate"><span class="pre">ifftn()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fft2">fft2</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.fft2"><code class="docutils literal notranslate"><span class="pre">fft2()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#ifft2">ifft2</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.ifft2"><code class="docutils literal notranslate"><span class="pre">ifft2()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fft">fft</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.fft"><code class="docutils literal notranslate"><span class="pre">fft()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#ifft">ifft</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.ifft"><code class="docutils literal notranslate"><span class="pre">ifft()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#rfft">rfft</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.rfft"><code class="docutils literal notranslate"><span class="pre">rfft()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#irfft">irfft</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.webgpu_fft.irfft"><code class="docutils literal notranslate"><span class="pre">irfft()</span></code></a></li>
 </ul>
 </li>
 </ul>

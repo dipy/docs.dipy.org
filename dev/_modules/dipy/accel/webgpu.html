@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.accel.webgpu &#8212; dipy 1.13.0.dev0+git20261215.407e5bc documentation</title>
+    <title>dipy.accel.webgpu &#8212; dipy 1.13.0.dev0+git20261215.4c2fac6 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=2690eb8c"></script>
+    <script src="../../../_static/documentation_options.js?v=8c30e5b1"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -883,8 +883,11 @@ document.write(`
                 <article class="bd-article">
                   
   <h1>Source code for dipy.accel.webgpu</h1><div class="highlight"><pre>
-<span></span><span class="sd">"""WebGPU devices for DIPY's GPU code (tracking, MeshNet)."""</span>
+<span></span><span class="sd">"""WebGPU devices for DIPY's GPU code (tracking, MeshNet, FFTs, Gibbs)."""</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
 
 <span class="n">wgpu</span><span class="p">,</span> <span class="n">have_wgpu</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optional_package</span><span class="p">(</span>
@@ -961,6 +964,110 @@ document.write(`
         <span class="n">required_features</span><span class="o">=</span><span class="n">enabled</span><span class="p">,</span>
         <span class="n">required_limits</span><span class="o">=</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">adapter</span><span class="o">.</span><span class="n">limits</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_BUFFER_LIMITS</span><span class="p">},</span>
     <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="find_device">
+<a class="viewcode-back" href="../../../reference/dipy.accel.html#dipy.accel.webgpu.find_device">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">find_device</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">features</span><span class="o">=</span><span class="p">(),</span> <span class="n">optional_features</span><span class="o">=</span><span class="p">(),</span> <span class="n">allow_software</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Request a WebGPU device as :func:`request_device`, or return None.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    features : sequence of str, optional</span>
+<span class="sd">        Features the device must support.</span>
+<span class="sd">    optional_features : sequence of str, optional</span>
+<span class="sd">        Features enabled when the adapter supports them.</span>
+<span class="sd">    allow_software : bool, optional</span>
+<span class="sd">        Whether to accept an adapter that emulates a GPU on the CPU.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    device : wgpu.GPUDevice or None</span>
+<span class="sd">        None, with the reason logged, if ``wgpu`` is not installed or no</span>
+<span class="sd">        suitable adapter is found.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">have_wgpu</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"WebGPU is unavailable: wgpu is not installed."</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">request_device</span><span class="p">(</span>
+            <span class="n">features</span><span class="o">=</span><span class="n">features</span><span class="p">,</span>
+            <span class="n">optional_features</span><span class="o">=</span><span class="n">optional_features</span><span class="p">,</span>
+            <span class="n">allow_software</span><span class="o">=</span><span class="n">allow_software</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">RuntimeError</span><span class="p">,</span> <span class="n">wgpu</span><span class="o">.</span><span class="n">GPUError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"WebGPU is unavailable: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span></div>
+
+
+
+<span class="nd">@functools</span><span class="o">.</span><span class="n">cache</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_shared_device</span><span class="p">():</span>
+    <span class="k">return</span> <span class="n">find_device</span><span class="p">()</span>
+
+
+<div class="viewcode-block" id="default_device">
+<a class="viewcode-back" href="../../../reference/dipy.accel.html#dipy.accel.webgpu.default_device">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">default_device</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return the WebGPU device shared by DIPY's GPU functions.</span>
+
+<span class="sd">    Pipelines and constant buffers are cached per device, so functions that</span>
+<span class="sd">    take ``device=None`` use this one rather than requesting a new device on</span>
+<span class="sd">    each call.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    required : bool, optional</span>
+<span class="sd">        Whether to raise when no GPU is available, rather than return None.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    device : wgpu.GPUDevice or None</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    RuntimeError</span>
+<span class="sd">        If ``required`` and no GPU is available.</span>
+<span class="sd">    """</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="n">_shared_device</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">device</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">required</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+            <span class="s2">"No WebGPU GPU is available; the log at info level gives the reason."</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">device</span></div>
+
+
+
+<div class="viewcode-block" id="encode_dispatch">
+<a class="viewcode-back" href="../../../reference/dipy.accel.html#dipy.accel.webgpu.encode_dispatch">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">encode_dispatch</span><span class="p">(</span><span class="n">encoder</span><span class="p">,</span> <span class="n">pipeline</span><span class="p">,</span> <span class="n">buffers</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">n_workgroups</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Record one compute pass of ``pipeline`` into ``encoder``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    encoder : wgpu.GPUCommandEncoder</span>
+<span class="sd">        Command encoder that records the pass.</span>
+<span class="sd">    pipeline : wgpu.GPUComputePipeline</span>
+<span class="sd">        Pipeline whose bind group 0 is filled with ``buffers``.</span>
+<span class="sd">    buffers : dict</span>
+<span class="sd">        Buffer bound to each binding index of group 0.</span>
+<span class="sd">    device : wgpu.GPUDevice</span>
+<span class="sd">        Device owning the pipeline and the buffers.</span>
+<span class="sd">    n_workgroups : int</span>
+<span class="sd">        Workgroups to run, split over two grid dimensions when there are</span>
+<span class="sd">        more than one dimension allows (65535).</span>
+<span class="sd">    """</span>
+    <span class="n">group</span> <span class="o">=</span> <span class="n">device</span><span class="o">.</span><span class="n">create_bind_group</span><span class="p">(</span>
+        <span class="n">layout</span><span class="o">=</span><span class="n">pipeline</span><span class="o">.</span><span class="n">get_bind_group_layout</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
+        <span class="n">entries</span><span class="o">=</span><span class="p">[{</span><span class="s2">"binding"</span><span class="p">:</span> <span class="n">i</span><span class="p">,</span> <span class="s2">"resource"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"buffer"</span><span class="p">:</span> <span class="n">b</span><span class="p">}}</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">buffers</span><span class="o">.</span><span class="n">items</span><span class="p">()],</span>
+    <span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">n_workgroups</span><span class="p">,</span> <span class="mi">65535</span><span class="p">)</span>
+    <span class="n">cpass</span> <span class="o">=</span> <span class="n">encoder</span><span class="o">.</span><span class="n">begin_compute_pass</span><span class="p">()</span>
+    <span class="n">cpass</span><span class="o">.</span><span class="n">set_pipeline</span><span class="p">(</span><span class="n">pipeline</span><span class="p">)</span>
+    <span class="n">cpass</span><span class="o">.</span><span class="n">set_bind_group</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">group</span><span class="p">)</span>
+    <span class="n">cpass</span><span class="o">.</span><span class="n">dispatch_workgroups</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="o">-</span><span class="p">(</span><span class="o">-</span><span class="n">n_workgroups</span> <span class="o">//</span> <span class="n">x</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">cpass</span><span class="o">.</span><span class="n">end</span><span class="p">()</span></div>
 
 </pre></div>
 
