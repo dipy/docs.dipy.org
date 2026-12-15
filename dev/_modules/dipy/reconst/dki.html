@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.reconst.dki &#8212; dipy 1.13.0.dev0+git20261215.d1ee8eb documentation</title>
+    <title>dipy.reconst.dki &#8212; dipy 1.13.0.dev0+git20261215.adba8ee documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=a725efc1"></script>
+    <script src="../../../_static/documentation_options.js?v=f67cc0ef"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -3618,10 +3618,10 @@ document.write(`
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    results : array (21)</span>
+<span class="sd">    result : array (..., 22)</span>
 <span class="sd">        Unique elements of the diffusion and kurtosis tensors in the following</span>
-<span class="sd">        order: 1) six unique lower triangular DT elements; and 2) Fifteen</span>
-<span class="sd">        unique elements of the kurtosis tensor.</span>
+<span class="sd">        order: 1) six unique lower triangular DT elements; 2) Fifteen</span>
+<span class="sd">        unique elements of the kurtosis tensor; and 3) -log(S0).</span>
 <span class="sd">    min_diffusivity : float, optional</span>
 <span class="sd">        Because negative eigenvalues are not physical and small eigenvalues,</span>
 <span class="sd">        much smaller than the diffusion weighting, cause quite a lot of noise</span>
@@ -3630,7 +3630,7 @@ document.write(`
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    dki_params : array (27)</span>
+<span class="sd">    dki_params : array (..., 28)</span>
 <span class="sd">        All parameters estimated from the diffusion kurtosis model for all N</span>
 <span class="sd">        voxels. Parameters are ordered as follows:</span>
 
@@ -3638,27 +3638,104 @@ document.write(`
 <span class="sd">            2) Three blocks of three elements, containing the first second and</span>
 <span class="sd">               third coordinates of the diffusion tensor eigenvectors.</span>
 <span class="sd">            3) Fifteen elements of the kurtosis tensor.</span>
+<span class="sd">            4) S0.</span>
 
 <span class="sd">    """</span>
 
     <span class="c1"># Extracting the diffusion tensor parameters from solution</span>
-    <span class="n">DT_elements</span> <span class="o">=</span> <span class="n">result</span><span class="p">[:</span><span class="mi">6</span><span class="p">]</span>
+    <span class="n">DT_elements</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="p">:</span><span class="mi">6</span><span class="p">]</span>
     <span class="n">evals</span><span class="p">,</span> <span class="n">evecs</span> <span class="o">=</span> <span class="n">decompose_tensor</span><span class="p">(</span>
         <span class="n">from_lower_triangular</span><span class="p">(</span><span class="n">DT_elements</span><span class="p">),</span> <span class="n">min_diffusivity</span><span class="o">=</span><span class="n">min_diffusivity</span>
     <span class="p">)</span>
 
     <span class="c1"># Extracting kurtosis tensor parameters from solution</span>
-    <span class="n">MD_square</span> <span class="o">=</span> <span class="n">evals</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span>
-    <span class="n">KT_elements</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="mi">6</span><span class="p">:</span><span class="mi">21</span><span class="p">]</span> <span class="o">/</span> <span class="n">MD_square</span> <span class="k">if</span> <span class="n">MD_square</span> <span class="k">else</span> <span class="mf">0.0</span> <span class="o">*</span> <span class="n">result</span><span class="p">[</span><span class="mi">6</span><span class="p">:</span><span class="mi">21</span><span class="p">]</span>
-    <span class="n">S0</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">result</span><span class="p">[[</span><span class="o">-</span><span class="mi">1</span><span class="p">]])</span>
+    <span class="n">MD_square</span> <span class="o">=</span> <span class="n">evals</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span>
+    <span class="n">KT_elements</span> <span class="o">=</span> <span class="mf">0.0</span> <span class="o">*</span> <span class="n">result</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">6</span><span class="p">:</span><span class="mi">21</span><span class="p">]</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">divide</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">6</span><span class="p">:</span><span class="mi">21</span><span class="p">],</span> <span class="n">MD_square</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">KT_elements</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">MD_square</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="n">S0</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">result</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]])</span>
 
     <span class="c1"># Write output</span>
     <span class="n">dki_params</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
-        <span class="p">(</span><span class="n">evals</span><span class="p">,</span> <span class="n">evecs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">evecs</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">evecs</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="n">KT_elements</span><span class="p">,</span> <span class="n">S0</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span>
+        <span class="p">(</span>
+            <span class="n">evals</span><span class="p">,</span>
+            <span class="n">evecs</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:],</span>
+            <span class="n">evecs</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">:],</span>
+            <span class="n">evecs</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="p">:],</span>
+            <span class="n">KT_elements</span><span class="p">,</span>
+            <span class="n">S0</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span>
     <span class="p">)</span>
 
     <span class="k">return</span> <span class="n">dki_params</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_stacked_ls_dki</span><span class="p">(</span><span class="n">design_matrix</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">inverse_design_matrix</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">return_leverages</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Solve the DKI least squares problem for a stack of voxels.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    design_matrix : array (g, 22)</span>
+<span class="sd">        DKI design matrix.</span>
+<span class="sd">    y : array (..., g)</span>
+<span class="sd">        Log signals.</span>
+<span class="sd">    inverse_design_matrix : array (22, g)</span>
+<span class="sd">        Pseudo-inverse of ``design_matrix``.</span>
+<span class="sd">    weights : bool or array (..., g)</span>
+<span class="sd">        As in :func:`ls_fit_dki`, with array weights given per voxel.</span>
+<span class="sd">    return_leverages : bool</span>
+<span class="sd">        True to also compute the leverages.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    result : array (..., 22)</span>
+<span class="sd">        Lower triangular diffusion tensor, kurtosis elements and -log(S0).</span>
+<span class="sd">    leverages : array (..., g) or None</span>
+<span class="sd">        Leverages when ``return_leverages`` is True.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    The design columns are scaled to unit norm first: the b and b^2 columns</span>
+<span class="sd">    differ by about 1e3, which the normal equations would square. A full-rank</span>
+<span class="sd">    design solves the normal equations $A^T W^2 A x = A^T W^2 y$ of every</span>
+<span class="sd">    voxel, with leverages $h_m = w_m^2 a_m^T (A^T W^2 A)^{-1} a_m$, the</span>
+<span class="sd">    diagonal of $A (W A)^+ W$. A rank-deficient design falls back to the</span>
+<span class="sd">    per-voxel pseudo-inverse.</span>
+<span class="sd">    """</span>
+    <span class="n">ols</span> <span class="o">=</span> <span class="n">y</span> <span class="o">@</span> <span class="n">inverse_design_matrix</span><span class="o">.</span><span class="n">T</span>
+    <span class="k">if</span> <span class="n">weights</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">return_leverages</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ols</span><span class="p">,</span> <span class="kc">None</span>
+        <span class="n">leverages</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"ij,ji-&gt;i"</span><span class="p">,</span> <span class="n">design_matrix</span><span class="p">,</span> <span class="n">inverse_design_matrix</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ols</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">broadcast_to</span><span class="p">(</span><span class="n">leverages</span><span class="p">,</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+        <span class="n">w2</span> <span class="o">=</span> <span class="n">weights</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">w2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">ols</span> <span class="o">@</span> <span class="n">design_matrix</span><span class="o">.</span><span class="n">T</span><span class="p">))</span>
+
+    <span class="n">scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">design_matrix</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">scale</span><span class="p">[</span><span class="n">scale</span> <span class="o">==</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
+    <span class="n">a</span> <span class="o">=</span> <span class="n">design_matrix</span> <span class="o">/</span> <span class="n">scale</span>
+    <span class="n">g</span><span class="p">,</span> <span class="n">n</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">shape</span>
+
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">matrix_rank</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">:</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">w2</span><span class="p">)</span>
+        <span class="n">inv_w_a_w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">pinv</span><span class="p">(</span><span class="n">w</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="p">:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">design_matrix</span><span class="p">)</span> <span class="o">*</span> <span class="n">w</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="p">(</span><span class="n">inv_w_a_w</span> <span class="o">@</span> <span class="n">y</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">])[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">return_leverages</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">result</span><span class="p">,</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">result</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"mi,...im-&gt;...m"</span><span class="p">,</span> <span class="n">design_matrix</span><span class="p">,</span> <span class="n">inv_w_a_w</span><span class="p">)</span>
+
+    <span class="n">outer</span> <span class="o">=</span> <span class="p">(</span><span class="n">a</span><span class="p">[:,</span> <span class="p">:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">a</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">n</span> <span class="o">*</span> <span class="n">n</span><span class="p">)</span>
+    <span class="n">gram</span> <span class="o">=</span> <span class="p">(</span><span class="n">w2</span> <span class="o">@</span> <span class="n">outer</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">*</span><span class="n">w2</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">n</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
+    <span class="n">rhs</span> <span class="o">=</span> <span class="p">(</span><span class="n">w2</span> <span class="o">*</span> <span class="n">y</span><span class="p">)</span> <span class="o">@</span> <span class="n">a</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">gram</span><span class="p">,</span> <span class="n">rhs</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">])[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">scale</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">return_leverages</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">result</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="n">h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">gram</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">broadcast_to</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">gram</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">g</span><span class="p">,)))</span>
+    <span class="k">return</span> <span class="n">result</span><span class="p">,</span> <span class="n">w2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"mi,...im-&gt;...m"</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">h</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="ls_fit_dki">
@@ -3685,13 +3762,14 @@ document.write(`
 <span class="sd">    design_matrix : array (g, 22)</span>
 <span class="sd">        Design matrix holding the covariants used to solve for the regression</span>
 <span class="sd">        coefficients.</span>
-<span class="sd">    data : array (g)</span>
-<span class="sd">        Data or response variables holding the data.</span>
+<span class="sd">    data : array (g) or (..., g)</span>
+<span class="sd">        Data or response variables holding the data. Stacked voxels are</span>
+<span class="sd">        solved together through their normal equations.</span>
 <span class="sd">    inverse_design_matrix : array (22, g)</span>
 <span class="sd">        Inverse of the design matrix.</span>
 <span class="sd">    return_S0_hat : bool, optional</span>
 <span class="sd">        Boolean to return (True) or not (False) the S0 values for the fit.</span>
-<span class="sd">    weights : bool or array-like, shape (g,), optional</span>
+<span class="sd">    weights : bool or array-like, shape (g,) or (..., g), optional</span>
 <span class="sd">        Parameter indicating whether per-voxel weights are used. If True,</span>
 <span class="sd">        weights are estimated as the squared predicted signal from an initial</span>
 <span class="sd">        OLS fit. If an array is provided, these weights must correspond to the</span>
@@ -3709,7 +3787,7 @@ document.write(`
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    dki_params : array (27)</span>
+<span class="sd">    dki_params : array (..., 27)</span>
 <span class="sd">        All parameters estimated from the diffusion kurtosis model for all N</span>
 <span class="sd">        voxels. Parameters are ordered as follows:</span>
 
@@ -3717,7 +3795,7 @@ document.write(`
 <span class="sd">            2) Three blocks of three elements, containing the first second and</span>
 <span class="sd">               third coordinates of the diffusion tensor eigenvectors.</span>
 <span class="sd">            3) Fifteen elements of the kurtosis tensor.</span>
-<span class="sd">    leverages : array (g)</span>
+<span class="sd">    leverages : array (g) or (..., g)</span>
 <span class="sd">        Leverages of the fitting problem (if return_leverages is True)</span>
 
 <span class="sd">    References</span>
@@ -3729,11 +3807,19 @@ document.write(`
     <span class="n">A</span> <span class="o">=</span> <span class="n">design_matrix</span>
     <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
 
-    <span class="c1"># weights correspond to *squared* residuals</span>
-    <span class="c1"># define W = sqrt(weights), so that W are weights for residuals</span>
-    <span class="c1"># e.g. weights for WLS are diag(fn**2), so W are diag(fn)</span>
-    <span class="k">if</span> <span class="n">weights</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span><span class="p">:</span>
-        <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">weights</span><span class="p">)</span> <span class="ow">is</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>  <span class="c1"># user supplied weights</span>
+    <span class="k">if</span> <span class="n">y</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">result</span><span class="p">,</span> <span class="n">leverages</span> <span class="o">=</span> <span class="n">_stacked_ls_dki</span><span class="p">(</span>
+            <span class="n">A</span><span class="p">,</span>
+            <span class="n">y</span><span class="p">,</span>
+            <span class="n">inverse_design_matrix</span><span class="p">,</span>
+            <span class="n">weights</span><span class="o">=</span><span class="n">weights</span><span class="p">,</span>
+            <span class="n">return_leverages</span><span class="o">=</span><span class="n">return_leverages</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">elif</span> <span class="n">weights</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span><span class="p">:</span>
+        <span class="c1"># weights correspond to *squared* residuals</span>
+        <span class="c1"># define W = sqrt(weights), so that W are weights for residuals</span>
+        <span class="c1"># e.g. weights for WLS are diag(fn**2), so W are diag(fn)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>  <span class="c1"># user supplied weights</span>
             <span class="n">W</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">weights</span><span class="p">))</span>
         <span class="k">else</span><span class="p">:</span>  <span class="c1"># Define weights as diag(fn**2) (fn = fitted signal from OLS)</span>
             <span class="n">result</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">inverse_design_matrix</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>

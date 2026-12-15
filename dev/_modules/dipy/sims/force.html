@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.sims.force &#8212; dipy 1.13.0.dev0+git20261215.d1ee8eb documentation</title>
+    <title>dipy.sims.force &#8212; dipy 1.13.0.dev0+git20261215.adba8ee documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=a725efc1"></script>
+    <script src="../../../_static/documentation_options.js?v=f67cc0ef"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -913,6 +913,7 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.accel.multiproc</span><span class="w"> </span><span class="kn">import</span> <span class="n">determine_num_processes</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_sphere</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.bingham</span><span class="w"> </span><span class="kn">import</span> <span class="n">_single_bingham_to_sf</span> <span class="k">as</span> <span class="n">bingham_to_sf</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.dki</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiffusionKurtosisFit</span><span class="p">,</span> <span class="n">DiffusionKurtosisModel</span><span class="p">,</span> <span class="n">ls_fit_dki</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.sims._force_core</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DEFAULT_THREE_FIBER_MIN_ANGLE</span><span class="p">,</span>
     <span class="n">DEFAULT_TWO_FIBER_MIN_ANGLE</span><span class="p">,</span>
@@ -1739,7 +1740,6 @@ document.write(`
 
     <span class="k">if</span> <span class="n">compute_dki</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.core.gradients</span><span class="w"> </span><span class="kn">import</span> <span class="n">gradient_table</span> <span class="k">as</span> <span class="n">gt_func</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.dki</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiffusionKurtosisModel</span>
 
         <span class="n">min_bs</span><span class="p">,</span> <span class="n">shell_mask</span> <span class="o">=</span> <span class="n">smallest_shell_bval</span><span class="p">(</span><span class="n">bvals</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
         <span class="n">b0_mask</span> <span class="o">=</span> <span class="n">bvals</span> <span class="o">&lt;=</span> <span class="n">gtab</span><span class="o">.</span><span class="n">b0_threshold</span>
@@ -1748,7 +1748,7 @@ document.write(`
         <span class="n">gtab_dki</span> <span class="o">=</span> <span class="n">gt_func</span><span class="p">(</span><span class="n">bvals</span><span class="p">[</span><span class="n">use_mask</span><span class="p">],</span> <span class="n">bvecs</span><span class="o">=</span><span class="n">bvecs</span><span class="p">[</span><span class="n">use_mask</span><span class="p">])</span>
         <span class="n">dki_model</span> <span class="o">=</span> <span class="n">DiffusionKurtosisModel</span><span class="p">(</span><span class="n">gtab_dki</span><span class="p">)</span>
 
-        <span class="n">dki_batch_size</span> <span class="o">=</span> <span class="mi">2000</span>
+        <span class="n">dki_batch_size</span> <span class="o">=</span> <span class="mi">20000</span>
         <span class="n">pbar</span> <span class="o">=</span> <span class="n">tqdm</span><span class="p">(</span>
             <span class="n">total</span><span class="o">=</span><span class="n">num_simulations</span><span class="p">,</span> <span class="n">desc</span><span class="o">=</span><span class="s2">"Kurtosis Estimation"</span><span class="p">,</span> <span class="n">disable</span><span class="o">=</span><span class="ow">not</span> <span class="n">verbose</span>
         <span class="p">)</span>
@@ -1756,7 +1756,13 @@ document.write(`
         <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_simulations</span><span class="p">,</span> <span class="n">dki_batch_size</span><span class="p">):</span>
             <span class="n">end</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">start</span> <span class="o">+</span> <span class="n">dki_batch_size</span><span class="p">,</span> <span class="n">num_simulations</span><span class="p">)</span>
             <span class="n">data_batch</span> <span class="o">=</span> <span class="n">signals_mm</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">][:,</span> <span class="n">use_mask</span><span class="p">]</span>
-            <span class="n">dki_fit</span> <span class="o">=</span> <span class="n">dki_model</span><span class="o">.</span><span class="n">multi_fit</span><span class="p">(</span><span class="n">data_batch</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">params</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">ls_fit_dki</span><span class="p">(</span>
+                <span class="n">dki_model</span><span class="o">.</span><span class="n">design_matrix</span><span class="p">,</span>
+                <span class="n">data_batch</span><span class="p">,</span>
+                <span class="n">dki_model</span><span class="o">.</span><span class="n">inverse_design_matrix</span><span class="p">,</span>
+                <span class="n">min_diffusivity</span><span class="o">=</span><span class="n">dki_model</span><span class="o">.</span><span class="n">min_diffusivity</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">dki_fit</span> <span class="o">=</span> <span class="n">DiffusionKurtosisFit</span><span class="p">(</span><span class="n">dki_model</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span>
             <span class="n">ak_arr</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span> <span class="o">=</span> <span class="n">dki_fit</span><span class="o">.</span><span class="n">ak</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
             <span class="n">rk_arr</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span> <span class="o">=</span> <span class="n">dki_fit</span><span class="o">.</span><span class="n">rk</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
             <span class="n">mk_arr</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span> <span class="o">=</span> <span class="n">dki_fit</span><span class="o">.</span><span class="n">mk</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
