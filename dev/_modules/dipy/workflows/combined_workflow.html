@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.combined_workflow &#8212; dipy 1.13.0.dev0+git20261215.4c2fac6 documentation</title>
+    <title>dipy.workflows.combined_workflow &#8212; dipy 1.13.0.dev0+git20261215.d1ee8eb documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=8c30e5b1"></script>
+    <script src="../../../_static/documentation_options.js?v=a725efc1"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -928,6 +928,7 @@ document.write(`
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.imaffine</span><span class="w"> </span><span class="kn">import</span> <span class="n">AffineMap</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">fetch_30_bundle_atlas_hcp842</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">MAX_FILES</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.environment</span><span class="w"> </span><span class="kn">import</span> <span class="n">missing_viz_requirements</span><span class="p">,</span> <span class="n">open_in_skyline</span>
@@ -946,7 +947,8 @@ document.write(`
     <span class="n">validate_dataset</span><span class="p">,</span>
     <span class="n">write_dataset_description</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_nifti</span><span class="p">,</span> <span class="n">load_nifti_data</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_nifti</span><span class="p">,</span> <span class="n">load_nifti_data</span><span class="p">,</span> <span class="n">save_nifti</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_header_compatible</span><span class="p">,</span> <span class="n">split_filename_extension</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">file_handler</span><span class="p">,</span> <span class="n">logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows</span><span class="w"> </span><span class="kn">import</span> <span class="n">interactive</span><span class="p">,</span> <span class="n">report</span><span class="p">,</span> <span class="n">templates</span>
@@ -1677,6 +1679,9 @@ document.write(`
     <span class="k">def</span><span class="w"> </span><span class="nf">resolve_value</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Recursively resolve variables."""</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="n">whole</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\$\{io\.([^}]+)\}"</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">whole</span><span class="p">:</span>  <span class="c1"># a lone [io] reference keeps the type of the value</span>
+                <span class="k">return</span> <span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">whole</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="s2">""</span><span class="p">)</span>
             <span class="n">matches</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\$\{([^}]+)\}"</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">match</span> <span class="ow">in</span> <span class="n">matches</span><span class="p">:</span>
                 <span class="n">parts</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
@@ -2762,6 +2767,92 @@ document.write(`
     <span class="k">return</span> <span class="n">found</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_user_mask_grid</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">mask_file</span><span class="p">,</span> <span class="n">io_config</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Check that a user-provided mask is on the grid of the input DWI.</span>
+
+<span class="sd">    A mask on another grid, e.g. made from a T1, is not resampled: that would</span>
+<span class="sd">    hide a misalignment. It is rejected before any stage runs.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    mask_file : str</span>
+<span class="sd">        Path to the user-provided mask.</span>
+<span class="sd">    io_config : dict</span>
+<span class="sd">        IO configuration, whose ``dwi`` entry is the input DWI.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    PipelineError</span>
+<span class="sd">        If the shape or affine of the mask differ from those of the DWI.</span>
+<span class="sd">    """</span>
+    <span class="n">dwi_file</span> <span class="o">=</span> <span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dwi"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dwi_file</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">Path</span><span class="p">(</span><span class="n">dwi_file</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">is_header_compatible</span><span class="p">(</span><span class="n">mask_file</span><span class="p">,</span> <span class="n">dwi_file</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">PipelineError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"User-provided mask </span><span class="si">{</span><span class="n">mask_file</span><span class="si">}</span><span class="s2"> is not on the grid of the input DWI "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">dwi_file</span><span class="si">}</span><span class="s2">. Resample or register the mask to the DWI first."</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_user_mask_on_grid</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">mask_file</span><span class="p">,</span> <span class="n">stage_name</span><span class="p">,</span> <span class="n">stage_config</span><span class="p">,</span> <span class="n">resolved_outputs</span><span class="p">,</span> <span class="n">io_config</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Bring a user-provided mask onto the grid of the data of a mask stage.</span>
+
+<span class="sd">    The user mask is on the grid of the input DWI; when an earlier stage</span>
+<span class="sd">    reslices the DWI, it is resampled onto the new grid (nearest neighbour).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    mask_file : str</span>
+<span class="sd">        Path to the user-provided mask.</span>
+<span class="sd">    stage_name : str</span>
+<span class="sd">        Name of the mask stage the user mask replaces.</span>
+<span class="sd">    stage_config : dict</span>
+<span class="sd">        Configuration of that stage.</span>
+<span class="sd">    resolved_outputs : dict</span>
+<span class="sd">        Mapping of stage_name -&gt; {output_param -&gt; file_path}.</span>
+<span class="sd">    io_config : dict</span>
+<span class="sd">        IO configuration.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        ``mask_file`` when it is already on the grid of the data, or when the</span>
+<span class="sd">        input of the stage is not a single file. Otherwise the resampled mask,</span>
+<span class="sd">        written to the output directory as ``&lt;mask name&gt;_&lt;stage name&gt;``.</span>
+<span class="sd">    """</span>
+    <span class="n">params</span> <span class="o">=</span> <span class="n">_stage_run_params</span><span class="p">(</span>
+        <span class="n">resolved_config</span><span class="o">=</span><span class="n">resolve_stage_parameters</span><span class="p">(</span>
+            <span class="n">stage_config</span><span class="p">,</span> <span class="n">resolved_outputs</span><span class="p">,</span> <span class="n">io_config</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">data_file</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"input_files"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data_file</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">Path</span><span class="p">(</span><span class="n">data_file</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">mask_file</span>
+    <span class="k">if</span> <span class="n">is_header_compatible</span><span class="p">(</span><span class="n">mask_file</span><span class="p">,</span> <span class="n">data_file</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mask_file</span>
+
+    <span class="n">_</span><span class="p">,</span> <span class="n">data_affine</span><span class="p">,</span> <span class="n">data_img</span> <span class="o">=</span> <span class="n">load_nifti</span><span class="p">(</span><span class="n">data_file</span><span class="p">,</span> <span class="n">return_img</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">as_ndarray</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">mask</span><span class="p">,</span> <span class="n">mask_affine</span> <span class="o">=</span> <span class="n">load_nifti</span><span class="p">(</span><span class="n">mask_file</span><span class="p">)</span>
+
+    <span class="n">on_grid</span> <span class="o">=</span> <span class="n">AffineMap</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">4</span><span class="p">),</span>
+        <span class="n">domain_grid_shape</span><span class="o">=</span><span class="n">data_img</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">],</span>
+        <span class="n">domain_grid2world</span><span class="o">=</span><span class="n">data_affine</span><span class="p">,</span>
+        <span class="n">codomain_grid_shape</span><span class="o">=</span><span class="n">mask</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">],</span>
+        <span class="n">codomain_grid2world</span><span class="o">=</span><span class="n">mask_affine</span><span class="p">,</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">mask</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">interpolation</span><span class="o">=</span><span class="s2">"nearest"</span><span class="p">)</span>
+    <span class="n">name</span><span class="p">,</span> <span class="n">ext</span> <span class="o">=</span> <span class="n">split_filename_extension</span><span class="p">(</span><span class="n">mask_file</span><span class="p">)</span>
+    <span class="n">out_file</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"out_dir"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">))</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}{</span><span class="n">ext</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">save_nifti</span><span class="p">(</span><span class="n">out_file</span><span class="p">,</span> <span class="p">(</span><span class="n">on_grid</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">),</span> <span class="n">data_affine</span><span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Resampled the user-provided mask onto the grid of </span><span class="si">{</span><span class="n">data_file</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">out_file</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">out_file</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_stage_params_fingerprint</span><span class="p">(</span>
     <span class="o">*</span><span class="p">,</span> <span class="n">stage_config</span><span class="p">,</span> <span class="n">resolved_outputs</span><span class="p">,</span> <span class="n">io_config</span><span class="p">,</span> <span class="n">known_stages</span>
 <span class="p">):</span>
@@ -3106,7 +3197,9 @@ document.write(`
     <span class="c1"># =====================================================================</span>
 
     <span class="n">user_mask_stages</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mask"</span><span class="p">):</span>
+    <span class="n">user_mask</span> <span class="o">=</span> <span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mask"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">user_mask</span><span class="p">:</span>
+        <span class="n">_check_user_mask_grid</span><span class="p">(</span><span class="n">mask_file</span><span class="o">=</span><span class="n">user_mask</span><span class="p">,</span> <span class="n">io_config</span><span class="o">=</span><span class="n">io_config</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="n">pipeline_stages</span><span class="p">:</span>
             <span class="n">cli_name</span> <span class="o">=</span> <span class="n">stage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cli"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">cli_name</span><span class="p">:</span>
@@ -3117,11 +3210,19 @@ document.write(`
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="s2">"out_mask"</span> <span class="ow">in</span> <span class="n">stage_outputs</span><span class="p">:</span>
                 <span class="n">sname</span> <span class="o">=</span> <span class="n">stage</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
-                <span class="n">resolved_outputs</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">sname</span><span class="p">,</span> <span class="p">{})[</span><span class="s2">"out_mask"</span><span class="p">]</span> <span class="o">=</span> <span class="n">io_config</span><span class="p">[</span><span class="s2">"mask"</span><span class="p">]</span>
+                <span class="n">mask</span> <span class="o">=</span> <span class="n">user_mask</span>
+                <span class="k">if</span> <span class="n">sname</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">execution_order</span><span class="p">:</span>  <span class="c1"># skipped by --start: data on disk</span>
+                    <span class="n">mask</span> <span class="o">=</span> <span class="n">_user_mask_on_grid</span><span class="p">(</span>
+                        <span class="n">mask_file</span><span class="o">=</span><span class="n">user_mask</span><span class="p">,</span>
+                        <span class="n">stage_name</span><span class="o">=</span><span class="n">sname</span><span class="p">,</span>
+                        <span class="n">stage_config</span><span class="o">=</span><span class="n">stage</span><span class="p">,</span>
+                        <span class="n">resolved_outputs</span><span class="o">=</span><span class="n">resolved_outputs</span><span class="p">,</span>
+                        <span class="n">io_config</span><span class="o">=</span><span class="n">io_config</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="n">resolved_outputs</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">sname</span><span class="p">,</span> <span class="p">{})[</span><span class="s2">"out_mask"</span><span class="p">]</span> <span class="o">=</span> <span class="n">mask</span>
                 <span class="n">user_mask_stages</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">sname</span><span class="p">)</span>
                 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"Skipping stage '</span><span class="si">{</span><span class="n">sname</span><span class="si">}</span><span class="s2">' — using user-provided mask: "</span>
-                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">io_config</span><span class="p">[</span><span class="s1">'mask'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+                    <span class="sa">f</span><span class="s2">"Skipping stage '</span><span class="si">{</span><span class="n">sname</span><span class="si">}</span><span class="s2">' — using user-provided mask: </span><span class="si">{</span><span class="n">user_mask</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">)</span>
 
     <span class="n">executed</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
@@ -3146,6 +3247,14 @@ document.write(`
             <span class="k">continue</span>
 
         <span class="k">if</span> <span class="n">stage_name</span> <span class="ow">in</span> <span class="n">user_mask_stages</span><span class="p">:</span>
+            <span class="c1"># the data of the stage exists only now, e.g. a resliced DWI</span>
+            <span class="n">resolved_outputs</span><span class="p">[</span><span class="n">stage_name</span><span class="p">][</span><span class="s2">"out_mask"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_user_mask_on_grid</span><span class="p">(</span>
+                <span class="n">mask_file</span><span class="o">=</span><span class="n">user_mask</span><span class="p">,</span>
+                <span class="n">stage_name</span><span class="o">=</span><span class="n">stage_name</span><span class="p">,</span>
+                <span class="n">stage_config</span><span class="o">=</span><span class="n">stage_config</span><span class="p">,</span>
+                <span class="n">resolved_outputs</span><span class="o">=</span><span class="n">resolved_outputs</span><span class="p">,</span>
+                <span class="n">io_config</span><span class="o">=</span><span class="n">io_config</span><span class="p">,</span>
+            <span class="p">)</span>
             <span class="n">stages_info</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">{</span>
                     <span class="s2">"name"</span><span class="p">:</span> <span class="n">stage_name</span><span class="p">,</span>
@@ -3771,8 +3880,10 @@ document.write(`
 <span class="w">    </span><span class="sd">"""Check that every ``${io.x}`` reference of a pipeline resolves to a file.</span>
 
 <span class="sd">    Keys listed in ``_NON_PATH_IO_KEYS`` hold scalar metadata rather than</span>
-<span class="sd">    paths and are never checked against the filesystem. An empty entry used</span>
-<span class="sd">    only by optional stages is not an error: those stages are skipped.</span>
+<span class="sd">    paths and are never checked against the filesystem, nor are values that</span>
+<span class="sd">    are not strings, such as numbers given to stage parameters. An empty</span>
+<span class="sd">    entry used only by optional stages is not an error: those stages are</span>
+<span class="sd">    skipped.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -3807,7 +3918,10 @@ document.write(`
     <span class="n">invalid</span> <span class="o">=</span> <span class="p">[]</span>
 
     <span class="k">for</span> <span class="n">ref</span><span class="p">,</span> <span class="n">io_key</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">required_refs</span> <span class="o">|</span> <span class="n">optional_refs</span><span class="p">):</span>
-        <span class="n">path</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">io_key</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">io_key</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">)):</span>
+            <span class="k">continue</span>  <span class="c1"># a number or a list, e.g. a parameter value, is no path</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
             <span class="k">if</span> <span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">io_key</span><span class="p">)</span> <span class="ow">in</span> <span class="n">required_refs</span><span class="p">:</span>
                 <span class="n">missing</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">ref</span><span class="p">,</span> <span class="n">io_key</span><span class="p">))</span>
