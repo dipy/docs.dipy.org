@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.reconst.force &#8212; dipy 1.13.0.dev0+git20261214.8a0f4bf documentation</title>
+    <title>dipy.reconst.force &#8212; dipy 1.13.0.dev0+git20261214.52dc997 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=1640c0c0"></script>
+    <script src="../../../_static/documentation_options.js?v=e249bbe6"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -895,7 +895,11 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.accel.multiproc</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_usable_cpu_affinity</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.core.gradients</span><span class="w"> </span><span class="kn">import</span> <span class="n">unique_bvals_tolerance</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.direction.peaks</span><span class="w"> </span><span class="kn">import</span> <span class="n">PeaksAndMetrics</span><span class="p">,</span> <span class="n">_pam_from_attrs</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst._force_search</span><span class="w"> </span><span class="kn">import</span> <span class="n">search_inner_product</span> <span class="k">as</span> <span class="n">_cython_search</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst._force_search</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">prepare_pruned_search</span><span class="p">,</span>
+    <span class="n">search_inner_product</span> <span class="k">as</span> <span class="n">_cython_search</span><span class="p">,</span>
+    <span class="n">search_inner_product_pruned</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReconstFit</span><span class="p">,</span> <span class="n">ReconstModel</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.multi_voxel</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiVoxelFit</span><span class="p">,</span> <span class="n">multi_voxel_fit</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.shm</span><span class="w"> </span><span class="kn">import</span> <span class="n">sf_to_sh</span><span class="p">,</span> <span class="n">sh_to_sf_matrix</span>
@@ -1256,7 +1260,9 @@ document.write(`
 <span class="w">    </span><span class="sd">"""Index for inner product similarity search.</span>
 
 <span class="sd">    Uses optimized Cython BLAS for fast matrix multiplication</span>
-<span class="sd">    and streaming heap for memory-efficient top-k selection.</span>
+<span class="sd">    and streaming heap for memory-efficient top-k selection. Large low-rank</span>
+<span class="sd">    libraries are searched with a bound that discards most rows before they</span>
+<span class="sd">    are scored; scores are the exhaustive ones up to float32 rounding.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1270,6 +1276,7 @@ document.write(`
         <span class="bp">self</span><span class="o">.</span><span class="n">d</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">ntotal</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_xb</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_prune</span> <span class="o">=</span> <span class="kc">None</span>
 
 <div class="viewcode-block" id="SignalIndex.add">
 <a class="viewcode-back" href="../../../reference/dipy.reconst.html#dipy.reconst.force.SignalIndex.add">[docs]</a>
@@ -1309,7 +1316,8 @@ document.write(`
         <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_xb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">_xb</span><span class="p">,</span> <span class="n">x</span><span class="p">])</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">ntotal</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_xb</span><span class="p">)</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ntotal</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_xb</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_prune</span> <span class="o">=</span> <span class="n">prepare_pruned_search</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_xb</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="SignalIndex.search">
@@ -1362,8 +1370,12 @@ document.write(`
             <span class="p">)</span>
             <span class="n">k</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ntotal</span>
 
-        <span class="c1"># Use optimized Cython search (SciPy BLAS + streaming heap)</span>
-        <span class="n">distances</span><span class="p">,</span> <span class="n">indices</span> <span class="o">=</span> <span class="n">_cython_search</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xb</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prune</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">distances</span><span class="p">,</span> <span class="n">indices</span> <span class="o">=</span> <span class="n">_cython_search</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xb</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">distances</span><span class="p">,</span> <span class="n">indices</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">search_inner_product_pruned</span><span class="p">(</span>
+                <span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xb</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prune</span><span class="p">,</span> <span class="n">k</span>
+            <span class="p">)</span>
 
         <span class="k">return</span> <span class="n">distances</span><span class="p">,</span> <span class="n">indices</span></div>
 
@@ -1373,6 +1385,7 @@ document.write(`
     <span class="k">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Remove all vectors from the index."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_xb</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_prune</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">ntotal</span> <span class="o">=</span> <span class="mi">0</span></div>
 
 
@@ -2113,6 +2126,9 @@ document.write(`
 <span class="sd">        into a MultiVoxelFit.  The method itself handles both 1-D</span>
 <span class="sd">        (single voxel) and 2-D (batch) inputs directly.</span>
 
+<span class="sd">        A voxel whose signal is zero in every volume matches every library</span>
+<span class="sd">        entry equally; it is not searched and all its parameters are zero.</span>
+
 <span class="sd">        For parallel execution, use engine="ray", n_jobs=4 arguments in model</span>
 <span class="sd">        fit() call.</span>
 
@@ -2138,6 +2154,9 @@ document.write(`
         <span class="n">single</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span>
         <span class="n">data2d</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">single</span> <span class="k">else</span> <span class="n">data</span>
         <span class="n">data2d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">data2d</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="n">nonzero</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">data2d</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">nonzero</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+            <span class="n">data2d</span> <span class="o">=</span> <span class="n">data2d</span><span class="p">[</span><span class="n">nonzero</span><span class="p">]</span>
 
         <span class="n">norms</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">data2d</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
         <span class="n">norms</span><span class="p">[</span><span class="n">norms</span> <span class="o">==</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
@@ -2195,6 +2214,14 @@ document.write(`
         <span class="k">for</span> <span class="n">param</span><span class="p">,</span> <span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">a</span><span class="p">)</span> <span class="ow">in</span> <span class="n">micro_results</span><span class="p">:</span>
             <span class="n">params_arrays</span><span class="p">[</span><span class="sa">f</span><span class="s2">"uncertainty_</span><span class="si">{</span><span class="n">param</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">u</span>
             <span class="n">params_arrays</span><span class="p">[</span><span class="sa">f</span><span class="s2">"ambiguity_</span><span class="si">{</span><span class="n">param</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">a</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">nonzero</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">params_arrays</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">full</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">nonzero</span><span class="o">.</span><span class="n">size</span><span class="p">,)</span> <span class="o">+</span> <span class="n">v</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">v</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+                    <span class="n">full</span><span class="p">[</span><span class="n">nonzero</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span>
+                    <span class="n">params_arrays</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">full</span>
+        <span class="n">n_vox</span> <span class="o">=</span> <span class="n">nonzero</span><span class="o">.</span><span class="n">size</span>
 
         <span class="k">if</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"_raw"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">params_arrays</span>
