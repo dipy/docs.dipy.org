@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.denoise.patch2self &#8212; dipy 1.13.0.dev0+git20261214.52dc997 documentation</title>
+    <title>dipy.denoise.patch2self &#8212; dipy 1.13.0.dev0+git20261215.836db1d documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=e249bbe6"></script>
+    <script src="../../../_static/documentation_options.js?v=540654ae"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -999,6 +999,9 @@ document.write(`
 <span class="sd">        The fitted model instance if version is 3.</span>
 <span class="sd">    cur_x : ndarray</span>
 <span class="sd">        The patches corresponding to all volumes except the held out volume.</span>
+<span class="sd">        The fit may have overwritten this array (`copy_X=False`, or an</span>
+<span class="sd">        estimator that was itself created with `copy_X=False`), so do not</span>
+<span class="sd">        predict from it.</span>
 
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
@@ -1550,9 +1553,10 @@ document.write(`
                 <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">vol_idx</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">data_b0s</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">3</span><span class="p">]):</span>
-                <span class="n">b0_model</span><span class="p">,</span> <span class="n">cur_x</span> <span class="o">=</span> <span class="n">_fit_denoising_model</span><span class="p">(</span>
+                <span class="n">b0_model</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_fit_denoising_model</span><span class="p">(</span>
                     <span class="n">train_b0</span><span class="p">,</span> <span class="n">vol_idx</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span>
                 <span class="p">)</span>
+                <span class="n">cur_x</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_vol_split</span><span class="p">(</span><span class="n">train_b0</span><span class="p">,</span> <span class="n">vol_idx</span><span class="p">)</span>
                 <span class="n">denoised_b0s</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">vol_idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">b0_model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">cur_x</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span>
                     <span class="n">data_b0s</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">data_b0s</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">data_b0s</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
                 <span class="p">)</span>
@@ -1586,9 +1590,8 @@ document.write(`
                 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Denoised DWI Volume: </span><span class="si">{</span><span class="n">vol_idx</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">vol_idx</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">data_dwi</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">3</span><span class="p">]):</span>
-            <span class="n">dwi_model</span><span class="p">,</span> <span class="n">cur_x</span> <span class="o">=</span> <span class="n">_fit_denoising_model</span><span class="p">(</span>
-                <span class="n">train_dwi</span><span class="p">,</span> <span class="n">vol_idx</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span>
-            <span class="p">)</span>
+            <span class="n">dwi_model</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_fit_denoising_model</span><span class="p">(</span><span class="n">train_dwi</span><span class="p">,</span> <span class="n">vol_idx</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">)</span>
+            <span class="n">cur_x</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_vol_split</span><span class="p">(</span><span class="n">train_dwi</span><span class="p">,</span> <span class="n">vol_idx</span><span class="p">)</span>
             <span class="n">denoised_dwi</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">vol_idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">dwi_model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">cur_x</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span>
                 <span class="n">data_dwi</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">data_dwi</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">data_dwi</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
             <span class="p">)</span>
