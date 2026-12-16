@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.report &#8212; dipy 1.13.0.dev0+git20261215.adba8ee documentation</title>
+    <title>dipy.workflows.report &#8212; dipy 1.13.0.dev0+git20261216.ffdf45a documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=f67cc0ef"></script>
+    <script src="../../../_static/documentation_options.js?v=86a89e97"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -905,9 +905,11 @@ document.write(`
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">SKYLINE_FORMATS</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.desktop.links</span><span class="w"> </span><span class="kn">import</span> <span class="n">skyline_argument</span><span class="p">,</span> <span class="n">skyline_url</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.bibliography</span><span class="w"> </span><span class="kn">import</span> <span class="n">format_references</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.cli</span><span class="w"> </span><span class="kn">import</span> <span class="n">cli_flows</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.cli</span><span class="w"> </span><span class="kn">import</span> <span class="n">cli_extra_args</span><span class="p">,</span> <span class="n">cli_flows</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.qc</span><span class="w"> </span><span class="kn">import</span> <span class="n">STATUS_LEVELS</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.references</span><span class="w"> </span><span class="kn">import</span> <span class="n">pinned_arguments</span><span class="p">,</span> <span class="n">workflow_citation_keys</span>
 
 <span class="n">HTML_TEMPLATE</span> <span class="o">=</span> <span class="s2">"""&lt;!DOCTYPE html&gt;</span>
 <span class="s2">&lt;html lang="en"&gt;</span>
@@ -2483,22 +2485,33 @@ document.write(`
 <span class="sd">        HTML fragment.</span>
 <span class="sd">    """</span>
     <span class="n">descriptions</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
         <span class="n">cli_name</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cli"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">cli_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">cli_flows</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">module_name</span><span class="p">,</span> <span class="n">class_name</span> <span class="o">=</span> <span class="n">cli_flows</span><span class="p">[</span><span class="n">cli_name</span><span class="p">]</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">doc</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">importlib</span><span class="o">.</span><span class="n">import_module</span><span class="p">(</span><span class="n">module_name</span><span class="p">),</span> <span class="n">class_name</span><span class="p">)</span><span class="o">.</span><span class="vm">__doc__</span>
-            <span class="n">first_line</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">doc</span> <span class="k">else</span> <span class="n">cli_name</span>
+            <span class="n">flow</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">importlib</span><span class="o">.</span><span class="n">import_module</span><span class="p">(</span><span class="n">module_name</span><span class="p">),</span> <span class="n">class_name</span><span class="p">)</span>
+            <span class="n">first_line</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">flow</span><span class="o">.</span><span class="vm">__doc__</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">flow</span><span class="o">.</span><span class="vm">__doc__</span> <span class="k">else</span> <span class="n">cli_name</span>
+            <span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
             <span class="n">first_line</span> <span class="o">=</span> <span class="n">cli_name</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">keys</span> <span class="o">|=</span> <span class="n">workflow_citation_keys</span><span class="p">(</span>
+                <span class="n">flow</span><span class="p">,</span> <span class="n">pinned</span><span class="o">=</span><span class="n">pinned_arguments</span><span class="p">(</span><span class="n">cli_extra_args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cli_name</span><span class="p">))</span>
+            <span class="p">)</span>
         <span class="n">descriptions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"&lt;li&gt;&lt;strong&gt;</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s1">'name'</span><span class="p">])</span><span class="si">}</span><span class="s2">&lt;/strong&gt;: "</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">first_line</span><span class="p">)</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">cli_name</span><span class="p">)</span><span class="si">}</span><span class="s2">)&lt;/li&gt;"</span>
         <span class="p">)</span>
 
     <span class="n">steps</span> <span class="o">=</span> <span class="s2">"&lt;ol&gt;"</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">descriptions</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"&lt;/ol&gt;"</span> <span class="k">if</span> <span class="n">descriptions</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="n">references</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s1">'&lt;div class="citation"&gt;</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">citation</span><span class="p">)</span><span class="si">}</span><span class="s1">&lt;/div&gt;'</span>
+        <span class="k">for</span> <span class="n">citation</span> <span class="ow">in</span> <span class="n">format_references</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span>
+    <span class="p">)</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"""</span>
 <span class="s2">    &lt;section id="methods"&gt;</span>
 <span class="s2">        &lt;h1&gt;Methods&lt;/h1&gt;</span>
@@ -2516,6 +2529,7 @@ document.write(`
 <span class="s2">DIPY, a library for the analysis of diffusion MRI data.</span>
 <span class="s2">Frontiers in Neuroinformatics, vol.8, no.8.</span>
 <span class="s2">https://doi.org/10.3389/fninf.2014.00008&lt;/div&gt;</span>
+<span class="s2">            </span><span class="si">{</span><span class="n">references</span><span class="si">}</span>
 <span class="s2">        &lt;/div&gt;</span>
 <span class="s2">    &lt;/section&gt;</span>
 <span class="s2">    """</span></div>

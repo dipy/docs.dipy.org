@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.base &#8212; dipy 1.13.0.dev0+git20261215.adba8ee documentation</title>
+    <title>dipy.workflows.base &#8212; dipy 1.13.0.dev0+git20261216.ffdf45a documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=f67cc0ef"></script>
+    <script src="../../../_static/documentation_options.js?v=86a89e97"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -891,9 +891,11 @@ document.write(`
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">textwrap</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.bibliography</span><span class="w"> </span><span class="kn">import</span> <span class="n">format_references</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.deprecator</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_deprecated_param</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.docstring_parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">NumpyDocString</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.references</span><span class="w"> </span><span class="kn">import</span> <span class="n">workflow_citation_keys</span>
 
 <span class="n">_LATEX_SYMBOLS</span> <span class="o">=</span> <span class="p">{</span>
     <span class="sa">r</span><span class="s2">"\pm"</span><span class="p">:</span> <span class="s2">"±"</span><span class="p">,</span>
@@ -1121,7 +1123,7 @@ document.write(`
 
 <div class="viewcode-block" id="IntrospectiveArgumentParser.add_workflow">
 <a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.base.IntrospectiveArgumentParser.add_workflow">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">add_workflow</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">workflow</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_workflow</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">workflow</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">pinned</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Take a workflow object and use introspection to extract the</span>
 <span class="sd">        parameters, types and docstrings of its run method. Then add these</span>
 <span class="sd">        parameters to the current arparser's own params to parse. If the</span>
@@ -1132,6 +1134,9 @@ document.write(`
 <span class="sd">        ----------</span>
 <span class="sd">        workflow : dipy.workflows.workflow.Workflow</span>
 <span class="sd">            Workflow from which to infer parameters.</span>
+<span class="sd">        pinned : dict, optional</span>
+<span class="sd">            Argument values fixed by the command line; references of the</span>
+<span class="sd">            branches they rule out are left out of the epilog.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1146,11 +1151,18 @@ document.write(`
         <span class="n">extended</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">npds</span><span class="p">[</span><span class="s2">"Extended Summary"</span><span class="p">])</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">description</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">summary</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">extended</span><span class="si">}</span><span class="s2">"</span>
 
-        <span class="k">if</span> <span class="n">npds</span><span class="p">[</span><span class="s2">"References"</span><span class="p">]:</span>
-            <span class="n">ref_text</span> <span class="o">=</span> <span class="p">[</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">npds</span><span class="p">[</span><span class="s2">"References"</span><span class="p">]]</span>
+        <span class="n">hand_written</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+            <span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">npds</span><span class="p">[</span><span class="s2">"References"</span><span class="p">]</span> <span class="k">if</span> <span class="s2">".. footbibliography::"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">line</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="n">references</span> <span class="o">=</span> <span class="p">[</span><span class="n">hand_written</span><span class="p">]</span> <span class="k">if</span> <span class="n">hand_written</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="n">references</span> <span class="o">+=</span> <span class="n">format_references</span><span class="p">(</span>
+            <span class="n">workflow_citation_keys</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">workflow</span><span class="p">),</span> <span class="n">pinned</span><span class="o">=</span><span class="n">pinned</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">references</span><span class="p">:</span>
+            <span class="n">ref_text</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">references</span><span class="p">)</span>
             <span class="n">ref_idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">epilog</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"References: </span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="s2">"References: </span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">epilog</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">epilog</span><span class="p">[:</span><span class="n">ref_idx</span><span class="p">]</span><span class="si">}{</span><span class="s1">''</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">ref_text</span><span class="p">)</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">epilog</span><span class="p">[</span><span class="n">ref_idx</span><span class="p">:]</span><span class="si">}</span><span class="s2">"</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">epilog</span><span class="p">[:</span><span class="n">ref_idx</span><span class="p">]</span><span class="si">}{</span><span class="n">ref_text</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">epilog</span><span class="p">[</span><span class="n">ref_idx</span><span class="p">:]</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_output_params</span> <span class="o">=</span> <span class="p">[</span>
