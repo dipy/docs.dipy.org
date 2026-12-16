@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.sims.force &#8212; dipy 1.13.0.dev0+git20261216.ffdf45a documentation</title>
+    <title>dipy.sims.force &#8212; dipy 1.13.0.dev0+git20261216.9b7e1ad documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=86a89e97"></script>
+    <script src="../../../_static/documentation_options.js?v=7ded0e2b"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -905,18 +905,27 @@ document.write(`
 <span class="kn">import</span><span class="w"> </span><span class="nn">multiprocessing</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mp</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">numpy.polynomial</span><span class="w"> </span><span class="kn">import</span> <span class="n">chebyshev</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tqdm</span><span class="w"> </span><span class="kn">import</span> <span class="n">tqdm</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.accel.multiproc</span><span class="w"> </span><span class="kn">import</span> <span class="n">determine_num_processes</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.core.gradients</span><span class="w"> </span><span class="kn">import</span> <span class="n">gradient_table</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_sphere</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst</span><span class="w"> </span><span class="kn">import</span> <span class="n">dti</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.bingham</span><span class="w"> </span><span class="kn">import</span> <span class="n">_single_bingham_to_sf</span> <span class="k">as</span> <span class="n">bingham_to_sf</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.dki</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiffusionKurtosisFit</span><span class="p">,</span> <span class="n">DiffusionKurtosisModel</span><span class="p">,</span> <span class="n">ls_fit_dki</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.sims._force_core</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DEFAULT_THREE_FIBER_MIN_ANGLE</span><span class="p">,</span>
     <span class="n">DEFAULT_TWO_FIBER_MIN_ANGLE</span><span class="p">,</span>
+    <span class="n">FiberSignalTable</span><span class="p">,</span>
+    <span class="n">create_mixed_signal</span><span class="p">,</span>
+    <span class="n">set_diffusivity_ranges</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.sims.voxel</span><span class="w"> </span><span class="kn">import</span> <span class="n">all_tensor_evecs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.deprecator</span><span class="w"> </span><span class="kn">import</span> <span class="n">deprecated_params</span><span class="p">,</span> <span class="n">warning_for_keywords</span>
@@ -1002,6 +1011,102 @@ document.write(`
 
 
 
+<div class="viewcode-block" id="fiber_signal_table">
+<a class="viewcode-back" href="../../../reference/dipy.sims.html#dipy.sims.force.fiber_signal_table">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">fiber_signal_table</span><span class="p">(</span>
+    <span class="n">bvals</span><span class="p">,</span> <span class="n">bvecs</span><span class="p">,</span> <span class="n">sphere_vertices</span><span class="p">,</span> <span class="n">odfs</span><span class="p">,</span> <span class="n">d_range</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-9</span><span class="p">,</span> <span class="n">max_degree</span><span class="o">=</span><span class="mi">128</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""Tabulate dispersed-fiber signals as Chebyshev series in diffusivity.</span>
+
+<span class="sd">    .. math:: F_{ij}(g_m; d) = \sum_n o_{ijn} \exp(-b_m d (g_m \cdot v_n)^2)</span>
+
+<span class="sd">    Sticks use ``d = d_par``; zeppelins use ``d = d_par - d_perp`` times</span>
+<span class="sd">    ``exp(-b |g|^2 d_perp)``. The coefficients come from the discrete</span>
+<span class="sd">    Chebyshev transform at the first-kind nodes,</span>
+<span class="sd">    :math:`c_j = \frac{2}{n} \sum_k F(x_k) T_j(x_k)` with :math:`c_0` halved.</span>
+<span class="sd">    The degree grows until the series is within ``atol`` of the direct sum at</span>
+<span class="sd">    the Chebyshev extrema, which include both ends of ``d_range``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    bvals : ndarray (M,)</span>
+<span class="sd">        B-values.</span>
+<span class="sd">    bvecs : ndarray (M, 3)</span>
+<span class="sd">        Gradient directions.</span>
+<span class="sd">    sphere_vertices : ndarray (N, 3)</span>
+<span class="sd">        Unit vertices the fiber ODFs are sampled on.</span>
+<span class="sd">    odfs : ndarray (N, n_odi, N)</span>
+<span class="sd">        Normalized ODF ``o_ij`` of the fiber along vertex ``i`` with ODI ``j``.</span>
+<span class="sd">    d_range : tuple of float</span>
+<span class="sd">        ``(d_min, d_max)`` diffusivity interval to cover.</span>
+<span class="sd">    atol : float, optional</span>
+<span class="sd">        Maximum error in units of the b=0 signal.</span>
+<span class="sd">    max_degree : int, optional</span>
+<span class="sd">        Highest degree tried before raising ``RuntimeError``; at least 16.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    coef : ndarray (N, n_odi, M, degree + 1)</span>
+<span class="sd">        Chebyshev coefficients over ``d_range`` mapped onto [-1, 1].</span>
+<span class="sd">    """</span>
+    <span class="n">d_min</span><span class="p">,</span> <span class="n">d_max</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">d_range</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">d_min</span><span class="p">)</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">d_max</span><span class="p">)</span> <span class="ow">and</span> <span class="n">d_max</span> <span class="o">&gt;</span> <span class="n">d_min</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"d_range must be finite and increasing, got </span><span class="si">{</span><span class="n">d_range</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">atol</span><span class="p">)</span> <span class="ow">and</span> <span class="n">atol</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"atol must be finite and positive, got </span><span class="si">{</span><span class="n">atol</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">max_degree</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">int</span><span class="p">(</span><span class="n">max_degree</span><span class="p">)</span> <span class="o">!=</span> <span class="n">max_degree</span> <span class="ow">or</span> <span class="n">max_degree</span> <span class="o">&lt;</span> <span class="mi">16</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"max_degree must be an integer &gt;= 16, got </span><span class="si">{</span><span class="n">max_degree</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">max_degree</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">max_degree</span><span class="p">)</span>
+
+    <span class="n">bvals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">bvals</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">bvecs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">bvecs</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">odfs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">odfs</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">arr</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"bvals"</span><span class="p">,</span> <span class="n">bvals</span><span class="p">),</span> <span class="p">(</span><span class="s2">"bvecs"</span><span class="p">,</span> <span class="n">bvecs</span><span class="p">),</span> <span class="p">(</span><span class="s2">"odfs"</span><span class="p">,</span> <span class="n">odfs</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">arr</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be finite"</span><span class="p">)</span>
+    <span class="n">b_cos2</span> <span class="o">=</span> <span class="n">bvals</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">bvecs</span> <span class="o">@</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">sphere_vertices</span><span class="p">)</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span>
+    <span class="n">n_dirs</span><span class="p">,</span> <span class="n">n_odi</span> <span class="o">=</span> <span class="n">odfs</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+    <span class="n">weights</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">odfs</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n_dirs</span> <span class="o">*</span> <span class="n">n_odi</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>
+    <span class="n">n_cols</span> <span class="o">=</span> <span class="n">weights</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">n_meas</span> <span class="o">=</span> <span class="n">b_cos2</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">block</span> <span class="o">=</span> <span class="mi">256</span>
+
+    <span class="n">mid</span><span class="p">,</span> <span class="n">half</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">d_max</span> <span class="o">+</span> <span class="n">d_min</span><span class="p">),</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">d_max</span> <span class="o">-</span> <span class="n">d_min</span><span class="p">)</span>
+    <span class="n">n_coef</span> <span class="o">=</span> <span class="mi">17</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">nodes</span> <span class="o">=</span> <span class="n">chebyshev</span><span class="o">.</span><span class="n">chebpts1</span><span class="p">(</span><span class="n">n_coef</span><span class="p">)</span>
+        <span class="n">node_kernels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="n">mid</span> <span class="o">+</span> <span class="n">half</span> <span class="o">*</span> <span class="n">nodes</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">b_cos2</span><span class="p">)</span>
+        <span class="n">transform</span> <span class="o">=</span> <span class="n">chebyshev</span><span class="o">.</span><span class="n">chebvander</span><span class="p">(</span><span class="n">nodes</span><span class="p">,</span> <span class="n">n_coef</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">T</span> <span class="o">*</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">/</span> <span class="n">n_coef</span><span class="p">)</span>
+        <span class="n">transform</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*=</span> <span class="mf">0.5</span>
+
+        <span class="n">check</span> <span class="o">=</span> <span class="n">chebyshev</span><span class="o">.</span><span class="n">chebpts2</span><span class="p">(</span><span class="n">n_coef</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">check_kernels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="n">mid</span> <span class="o">+</span> <span class="n">half</span> <span class="o">*</span> <span class="n">check</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">b_cos2</span><span class="p">)</span>
+        <span class="n">check_basis</span> <span class="o">=</span> <span class="n">chebyshev</span><span class="o">.</span><span class="n">chebvander</span><span class="p">(</span><span class="n">check</span><span class="p">,</span> <span class="n">n_coef</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+
+        <span class="n">coef</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">n_cols</span><span class="p">,</span> <span class="n">n_meas</span><span class="p">,</span> <span class="n">n_coef</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">max_err</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">max_abs</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">n_cols</span><span class="p">,</span> <span class="n">block</span><span class="p">):</span>
+            <span class="n">w</span> <span class="o">=</span> <span class="n">weights</span><span class="p">[:,</span> <span class="n">start</span> <span class="p">:</span> <span class="n">start</span> <span class="o">+</span> <span class="n">block</span><span class="p">]</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">node_kernels</span> <span class="o">@</span> <span class="n">w</span>
+            <span class="n">c</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">tensordot</span><span class="p">(</span><span class="n">transform</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">axes</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+            <span class="n">coef</span><span class="p">[</span><span class="n">start</span> <span class="p">:</span> <span class="n">start</span> <span class="o">+</span> <span class="n">block</span><span class="p">]</span> <span class="o">=</span> <span class="n">c</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">exact</span> <span class="o">=</span> <span class="n">check_kernels</span> <span class="o">@</span> <span class="n">w</span>
+            <span class="n">approx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">tensordot</span><span class="p">(</span><span class="n">check_basis</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">axes</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+            <span class="n">max_err</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">([</span><span class="n">max_err</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">approx</span> <span class="o">-</span> <span class="n">exact</span><span class="p">))])</span>
+            <span class="n">max_abs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">([</span><span class="n">max_abs</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">exact</span><span class="p">))])</span>
+
+        <span class="k">if</span> <span class="n">max_err</span> <span class="o">&lt;=</span> <span class="n">atol</span> <span class="o">*</span> <span class="n">max_abs</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">coef</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n_dirs</span><span class="p">,</span> <span class="n">n_odi</span><span class="p">,</span> <span class="n">n_meas</span><span class="p">,</span> <span class="n">n_coef</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">n_coef</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">&gt;=</span> <span class="n">max_degree</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Chebyshev table did not reach atol=</span><span class="si">{</span><span class="n">atol</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> by degree "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">max_degree</span><span class="si">}</span><span class="s2"> (error </span><span class="si">{</span><span class="n">max_err</span><span class="si">:</span><span class="s2">.3g</span><span class="si">}</span><span class="s2">). Increase max_degree."</span>
+            <span class="p">)</span>
+        <span class="n">n_coef</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">n_coef</span> <span class="o">+</span> <span class="mi">8</span><span class="p">,</span> <span class="n">max_degree</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="smallest_shell_bval">
 <a class="viewcode-back" href="../../../reference/dipy.sims.html#dipy.sims.force.smallest_shell_bval">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">smallest_shell_bval</span><span class="p">(</span><span class="n">bvals</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">b0_threshold</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">shell_tolerance</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
@@ -1060,9 +1165,6 @@ document.write(`
 <span class="sd">    base_seed : int or None, optional</span>
 <span class="sd">        Deprecated and ignored.</span>
 <span class="sd">    """</span>
-    <span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
-    <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-
     <span class="c1"># Unique per process and run: PID + high-resolution time</span>
     <span class="n">seed</span> <span class="o">=</span> <span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">()</span> <span class="o">*</span> <span class="p">(</span><span class="mi">2</span><span class="o">**</span><span class="mi">16</span><span class="p">)</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">perf_counter_ns</span><span class="p">()))</span> <span class="o">%</span> <span class="p">(</span><span class="mi">2</span><span class="o">**</span><span class="mi">32</span><span class="p">)</span>
     <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
@@ -1081,8 +1183,7 @@ document.write(`
     <span class="n">batch_size</span><span class="p">,</span>
     <span class="n">batch_seed</span><span class="p">,</span>
     <span class="n">sphere</span><span class="p">,</span>
-    <span class="n">evecs</span><span class="p">,</span>
-    <span class="n">bingham</span><span class="p">,</span>
+    <span class="n">table_info</span><span class="p">,</span>
     <span class="n">odi</span><span class="p">,</span>
     <span class="n">bval</span><span class="p">,</span>
     <span class="n">bvec</span><span class="p">,</span>
@@ -1093,8 +1194,15 @@ document.write(`
     <span class="n">min_crossing_angles</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Worker function for parallel batch generation."""</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.sims._force_core</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_mixed_signal</span><span class="p">,</span> <span class="n">set_diffusivity_ranges</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.sims._multi_tensor_omp</span><span class="w"> </span><span class="kn">import</span> <span class="n">multi_tensor</span>
+    <span class="n">coef_path</span><span class="p">,</span> <span class="n">odfs_path</span><span class="p">,</span> <span class="n">d_min</span><span class="p">,</span> <span class="n">d_max</span> <span class="o">=</span> <span class="n">table_info</span>
+    <span class="n">fiber_table</span> <span class="o">=</span> <span class="n">FiberSignalTable</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">coef_path</span><span class="p">,</span> <span class="n">mmap_mode</span><span class="o">=</span><span class="s2">"r"</span><span class="p">),</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">odfs_path</span><span class="p">,</span> <span class="n">mmap_mode</span><span class="o">=</span><span class="s2">"r"</span><span class="p">),</span>
+        <span class="n">bval</span><span class="p">,</span>
+        <span class="n">bvec</span><span class="p">,</span>
+        <span class="n">d_min</span><span class="p">,</span>
+        <span class="n">d_max</span><span class="p">,</span>
+    <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">batch_seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">batch_seed</span><span class="p">)</span>
@@ -1217,12 +1325,9 @@ document.write(`
         <span class="n">idx</span> <span class="o">=</span> <span class="n">start_idx</span> <span class="o">+</span> <span class="n">i</span>
         <span class="n">res</span> <span class="o">=</span> <span class="n">create_mixed_signal</span><span class="p">(</span>
             <span class="n">sphere</span><span class="p">,</span>
-            <span class="n">evecs</span><span class="p">,</span>
-            <span class="n">bingham</span><span class="p">,</span>
+            <span class="n">fiber_table</span><span class="p">,</span>
             <span class="n">odi</span><span class="p">,</span>
             <span class="n">bval</span><span class="p">,</span>
-            <span class="n">bvec</span><span class="p">,</span>
-            <span class="n">multi_tensor</span><span class="p">,</span>
             <span class="n">wm_thresh</span><span class="p">,</span>
             <span class="n">tort</span><span class="p">,</span>
             <span class="n">min_crossing_angles</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
@@ -1406,11 +1511,6 @@ document.write(`
 <span class="sd">    simulations : dict</span>
 <span class="sd">        Simulations containing signals and parameters.</span>
 <span class="sd">    """</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">tqdm</span><span class="w"> </span><span class="kn">import</span> <span class="n">tqdm</span>
-
-    <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst</span><span class="w"> </span><span class="kn">import</span> <span class="n">dti</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.sims._force_core</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_diffusivity_ranges</span>
-
     <span class="n">num_cpus</span> <span class="o">=</span> <span class="n">determine_num_processes</span><span class="p">(</span><span class="n">num_cpus</span><span class="p">)</span>
 
     <span class="c1"># Setup output directory</span>
@@ -1429,7 +1529,9 @@ document.write(`
             <span class="s2">"csf_d"</span><span class="p">:</span> <span class="mf">3.0e-3</span><span class="p">,</span>
         <span class="p">}</span>
 
-    <span class="n">set_diffusivity_ranges</span><span class="p">(</span><span class="o">**</span><span class="n">diffusivity_config</span><span class="p">)</span>
+    <span class="n">ranges</span> <span class="o">=</span> <span class="n">set_diffusivity_ranges</span><span class="p">(</span><span class="o">**</span><span class="n">diffusivity_config</span><span class="p">)</span>
+    <span class="n">d_par_min</span><span class="p">,</span> <span class="n">d_par_max</span> <span class="o">=</span> <span class="n">ranges</span><span class="p">[</span><span class="s2">"wm_d_par_range"</span><span class="p">]</span>
+    <span class="n">d_perp_max</span> <span class="o">=</span> <span class="n">ranges</span><span class="p">[</span><span class="s2">"wm_d_perp_range"</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span>
 
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">angle</span> <span class="ow">in</span> <span class="p">(</span>
         <span class="p">(</span><span class="s2">"two_fiber_min_angle"</span><span class="p">,</span> <span class="n">two_fiber_min_angle</span><span class="p">),</span>
@@ -1448,11 +1550,6 @@ document.write(`
     <span class="n">bvecs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">gtab</span><span class="o">.</span><span class="n">bvecs</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">))</span>
     <span class="n">n_bvals</span> <span class="o">=</span> <span class="n">bvals</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
-    <span class="c1"># Pre-compute eigenvectors and dispersion lookup table</span>
-    <span class="n">evecs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
-        <span class="p">[</span><span class="n">all_tensor_evecs</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">point</span><span class="p">))</span> <span class="k">for</span> <span class="n">point</span> <span class="ow">in</span> <span class="n">target_sphere</span><span class="p">],</span>
-        <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
-    <span class="p">)</span>
     <span class="n">num_odi_values</span> <span class="o">=</span> <span class="n">resolve_num_odi_values</span><span class="p">(</span><span class="n">odi_range</span><span class="p">,</span> <span class="n">num_odi_values</span><span class="o">=</span><span class="n">num_odi_values</span><span class="p">)</span>
     <span class="n">odi_list</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">odi_range</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">odi_range</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">num_odi_values</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span>
         <span class="n">np</span><span class="o">.</span><span class="n">float64</span>
@@ -1462,7 +1559,42 @@ document.write(`
             <span class="sa">f</span><span class="s2">"ODI sampling grid: </span><span class="si">{</span><span class="n">num_odi_values</span><span class="si">}</span><span class="s2"> values over "</span>
             <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">odi_range</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">.3g</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">odi_range</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.3g</span><span class="si">}</span><span class="s2">]"</span>
         <span class="p">)</span>
+
+    <span class="c1"># Normalized fiber ODF for every (direction, ODI) pair, and the signal</span>
+    <span class="c1"># table built from them. The table covers d_par and d_par - d_perp.</span>
     <span class="n">dispersion_sf</span> <span class="o">=</span> <span class="n">dispersion_lut</span><span class="p">(</span><span class="n">target_sphere</span><span class="p">,</span> <span class="n">odi_list</span><span class="p">)</span>
+    <span class="n">fiber_odfs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">n_dirs</span><span class="p">,</span> <span class="n">num_odi_values</span><span class="p">,</span> <span class="n">n_dirs</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_dirs</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">odi</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">odi_list</span><span class="p">):</span>
+            <span class="n">sf</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">dispersion_sf</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">odi</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+            <span class="n">fiber_odfs</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">sf</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">sf</span><span class="p">)</span>
+    <span class="k">del</span> <span class="n">dispersion_sf</span>
+
+    <span class="c1"># A narrower range needs fewer coefficients at high b. With tortuosity,</span>
+    <span class="c1"># d_perp = d_par (1 - f_in) / (1 + f_in) and f_in &gt;= 0.6 in _force_core,</span>
+    <span class="c1"># so d_par - d_perp &gt;= 0.75 d_par.</span>
+    <span class="n">lowest_extra</span> <span class="o">=</span> <span class="mf">0.75</span> <span class="o">*</span> <span class="n">d_par_min</span> <span class="k">if</span> <span class="n">tortuosity</span> <span class="k">else</span> <span class="n">d_par_min</span> <span class="o">-</span> <span class="n">d_perp_max</span>
+    <span class="n">table_range</span> <span class="o">=</span> <span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="n">d_par_min</span><span class="p">,</span> <span class="n">lowest_extra</span><span class="p">),</span> <span class="n">d_par_max</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">table_range</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">table_range</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+        <span class="n">table_range</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">d_par_max</span><span class="p">)</span>
+    <span class="n">t_start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+    <span class="n">table_coef</span> <span class="o">=</span> <span class="n">fiber_signal_table</span><span class="p">(</span>
+        <span class="n">bvals</span><span class="p">,</span> <span class="n">bvecs</span><span class="p">,</span> <span class="n">target_sphere</span><span class="p">,</span> <span class="n">fiber_odfs</span><span class="p">,</span> <span class="n">table_range</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Fiber signal table: degree </span><span class="si">{</span><span class="n">table_coef</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">, "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">table_coef</span><span class="o">.</span><span class="n">nbytes</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1e6</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB, "</span>
+            <span class="sa">f</span><span class="s2">"built in </span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t_start</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> s"</span>
+        <span class="p">)</span>
+    <span class="n">table_paths</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">Path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"fiber_table_coef.npy"</span><span class="p">,</span>
+        <span class="n">Path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"fiber_table_odfs.npy"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">table_paths</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">table_coef</span><span class="p">)</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">table_paths</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">fiber_odfs</span><span class="p">)</span>
+    <span class="k">del</span> <span class="n">table_coef</span><span class="p">,</span> <span class="n">fiber_odfs</span>
+    <span class="n">table_info</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">table_paths</span><span class="p">,</span> <span class="o">*</span><span class="n">table_range</span><span class="p">)</span>
 
     <span class="n">label_dtype</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">uint8</span>
 
@@ -1605,8 +1737,7 @@ document.write(`
                     <span class="n">bs</span><span class="p">,</span>
                     <span class="n">batch_seed</span><span class="p">,</span>
                     <span class="n">target_sphere</span><span class="p">,</span>
-                    <span class="n">evecs</span><span class="p">,</span>
-                    <span class="n">dispersion_sf</span><span class="p">,</span>
+                    <span class="n">table_info</span><span class="p">,</span>
                     <span class="n">odi_list</span><span class="p">,</span>
                     <span class="n">bvals</span><span class="p">,</span>
                     <span class="n">bvecs</span><span class="p">,</span>
@@ -1638,8 +1769,7 @@ document.write(`
                         <span class="n">bs</span><span class="p">,</span>
                         <span class="n">batch_seed</span><span class="p">,</span>
                         <span class="n">target_sphere</span><span class="p">,</span>
-                        <span class="n">evecs</span><span class="p">,</span>
-                        <span class="n">dispersion_sf</span><span class="p">,</span>
+                        <span class="n">table_info</span><span class="p">,</span>
                         <span class="n">odi_list</span><span class="p">,</span>
                         <span class="n">bvals</span><span class="p">,</span>
                         <span class="n">bvecs</span><span class="p">,</span>
@@ -1679,8 +1809,7 @@ document.write(`
                     <span class="n">bs</span><span class="p">,</span>
                     <span class="n">batch_seed</span><span class="p">,</span>
                     <span class="n">target_sphere</span><span class="p">,</span>
-                    <span class="n">evecs</span><span class="p">,</span>
-                    <span class="n">dispersion_sf</span><span class="p">,</span>
+                    <span class="n">table_info</span><span class="p">,</span>
                     <span class="n">odi_list</span><span class="p">,</span>
                     <span class="n">bvals</span><span class="p">,</span>
                     <span class="n">bvecs</span><span class="p">,</span>
@@ -1715,13 +1844,11 @@ document.write(`
     <span class="n">kfa_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">num_simulations</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">compute_dti</span><span class="p">:</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.core.gradients</span><span class="w"> </span><span class="kn">import</span> <span class="n">gradient_table</span> <span class="k">as</span> <span class="n">gt_func</span>
-
         <span class="n">min_b</span><span class="p">,</span> <span class="n">shell_mask</span> <span class="o">=</span> <span class="n">smallest_shell_bval</span><span class="p">(</span><span class="n">bvals</span><span class="p">)</span>
         <span class="n">b0_mask</span> <span class="o">=</span> <span class="n">bvals</span> <span class="o">&lt;=</span> <span class="n">gtab</span><span class="o">.</span><span class="n">b0_threshold</span>
         <span class="n">use_mask</span> <span class="o">=</span> <span class="n">shell_mask</span> <span class="o">|</span> <span class="n">b0_mask</span>
 
-        <span class="n">gtab_small</span> <span class="o">=</span> <span class="n">gt_func</span><span class="p">(</span><span class="n">bvals</span><span class="p">[</span><span class="n">use_mask</span><span class="p">],</span> <span class="n">bvecs</span><span class="o">=</span><span class="n">bvecs</span><span class="p">[</span><span class="n">use_mask</span><span class="p">])</span>
+        <span class="n">gtab_small</span> <span class="o">=</span> <span class="n">gradient_table</span><span class="p">(</span><span class="n">bvals</span><span class="p">[</span><span class="n">use_mask</span><span class="p">],</span> <span class="n">bvecs</span><span class="o">=</span><span class="n">bvecs</span><span class="p">[</span><span class="n">use_mask</span><span class="p">])</span>
         <span class="n">dti_model</span> <span class="o">=</span> <span class="n">dti</span><span class="o">.</span><span class="n">TensorModel</span><span class="p">(</span><span class="n">gtab_small</span><span class="p">)</span>
 
         <span class="n">dti_batch_size</span> <span class="o">=</span> <span class="mi">2000</span>
@@ -1739,13 +1866,11 @@ document.write(`
         <span class="n">pbar</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 
     <span class="k">if</span> <span class="n">compute_dki</span><span class="p">:</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.core.gradients</span><span class="w"> </span><span class="kn">import</span> <span class="n">gradient_table</span> <span class="k">as</span> <span class="n">gt_func</span>
-
         <span class="n">min_bs</span><span class="p">,</span> <span class="n">shell_mask</span> <span class="o">=</span> <span class="n">smallest_shell_bval</span><span class="p">(</span><span class="n">bvals</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
         <span class="n">b0_mask</span> <span class="o">=</span> <span class="n">bvals</span> <span class="o">&lt;=</span> <span class="n">gtab</span><span class="o">.</span><span class="n">b0_threshold</span>
         <span class="n">use_mask</span> <span class="o">=</span> <span class="n">shell_mask</span> <span class="o">|</span> <span class="n">b0_mask</span>
 
-        <span class="n">gtab_dki</span> <span class="o">=</span> <span class="n">gt_func</span><span class="p">(</span><span class="n">bvals</span><span class="p">[</span><span class="n">use_mask</span><span class="p">],</span> <span class="n">bvecs</span><span class="o">=</span><span class="n">bvecs</span><span class="p">[</span><span class="n">use_mask</span><span class="p">])</span>
+        <span class="n">gtab_dki</span> <span class="o">=</span> <span class="n">gradient_table</span><span class="p">(</span><span class="n">bvals</span><span class="p">[</span><span class="n">use_mask</span><span class="p">],</span> <span class="n">bvecs</span><span class="o">=</span><span class="n">bvecs</span><span class="p">[</span><span class="n">use_mask</span><span class="p">])</span>
         <span class="n">dki_model</span> <span class="o">=</span> <span class="n">DiffusionKurtosisModel</span><span class="p">(</span><span class="n">gtab_dki</span><span class="p">)</span>
 
         <span class="n">dki_batch_size</span> <span class="o">=</span> <span class="mi">20000</span>
@@ -1807,7 +1932,7 @@ document.write(`
         <span class="k">del</span> <span class="n">mm</span>
     <span class="n">gc</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
 
-    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">memmap_paths</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">memmap_paths</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="o">*</span><span class="n">table_paths</span><span class="p">):</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
                 <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
