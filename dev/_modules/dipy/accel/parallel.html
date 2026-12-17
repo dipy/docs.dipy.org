@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.accel.parallel &#8212; dipy 1.13.0.dev0+git20261217.a99cdea documentation</title>
+    <title>dipy.accel.parallel &#8212; dipy 1.13.0.dev0+git20261217.e602708 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=c287c42a"></script>
+    <script src="../../../_static/documentation_options.js?v=49347456"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -884,14 +884,17 @@ document.write(`
                   
   <h1>Source code for dipy.accel.parallel</h1><div class="highlight"><pre>
 <span></span><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">multiprocessing</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">threadpoolctl</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadpoolController</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">threadpoolctl</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenBLASController</span><span class="p">,</span> <span class="n">ThreadpoolController</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">tqdm.auto</span><span class="w"> </span><span class="kn">import</span> <span class="n">tqdm</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.accel.multiproc</span><span class="w"> </span><span class="kn">import</span> <span class="n">determine_num_processes</span>
@@ -903,6 +906,11 @@ document.write(`
 <span class="n">dask</span><span class="p">,</span> <span class="n">has_dask</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optional_package</span><span class="p">(</span><span class="s2">"dask"</span><span class="p">)</span>
 <span class="n">_RAY_TASK_OVERHEAD_MS</span> <span class="o">=</span> <span class="mf">3.0</span>  <span class="c1"># empirical fixed cost per Ray task (ms)</span>
 <span class="n">_RAY_T_VOXEL_MS</span> <span class="o">=</span> <span class="mf">0.015</span>  <span class="c1"># conservative compute time per voxel (ms)</span>
+
+
+<span class="n">_BLAS_LOCK</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+<span class="n">_BLAS_DEPTH</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="n">_BLAS_SHARED_ORIG</span> <span class="o">=</span> <span class="kc">None</span>
 
 
 <div class="viewcode-block" id="threadpool_controller">
@@ -921,6 +929,10 @@ document.write(`
 <span class="sd">    controller : threadpoolctl.ThreadpoolController</span>
 <span class="sd">        Controller over the BLAS and OpenMP libraries loaded in the process.</span>
 
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    blas_single_thread : Thread-safe context manager limiting BLAS to one thread.</span>
+
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
 <span class="sd">    &gt;&gt;&gt; from dipy.accel.parallel import threadpool_controller</span>
@@ -931,7 +943,115 @@ document.write(`
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_available_ram</span><span class="p">():</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_clear_openblas_controlling_thread</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">"""Release OpenBLAS controlling-thread ownership in threadpoolctl &gt;= 3.8.</span>
+
+<span class="sd">    On non-OpenMP OpenBLAS builds, threadpoolctl &gt;= 3.8 ignores</span>
+<span class="sd">    ``set_num_threads`` calls from any thread other than the thread that last</span>
+<span class="sd">    changed the limit until ownership is cleared. Called only while holding</span>
+<span class="sd">    ``_BLAS_LOCK``.</span>
+<span class="sd">    """</span>
+    <span class="n">clear</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">OpenBLASController</span><span class="p">,</span> <span class="s2">"clear_controlling_thread"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">clear</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">clear</span><span class="p">(</span><span class="n">force</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_per_thread_blas</span><span class="p">(</span><span class="n">lib</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return True when ``lib.set_num_threads`` is scoped to the calling thread.</span>
+
+<span class="sd">    In ``threadpoolctl &lt; 3.8``, ``OpenBLASController`` always calls the</span>
+<span class="sd">    process-wide ``openblas_set_num_threads`` even for OpenMP builds. Starting</span>
+<span class="sd">    in 3.8 (which introduced ``OpenBLASController.clear_controlling_thread``),</span>
+<span class="sd">    OpenMP OpenBLAS calls ``omp_set_num_threads``, which is per-thread on</span>
+<span class="sd">    POSIX (``libgomp``/``libomp``/``libiomp``) though still process-wide on</span>
+<span class="sd">    Windows (MSVC OpenMP). MKL always uses ``MKL_Set_Num_Threads_Local``.</span>
+<span class="sd">    Other BLAS controllers (pthreads OpenBLAS, BLIS, FlexiBLAS) are</span>
+<span class="sd">    process-wide and must be coordinated under ``_BLAS_LOCK``.</span>
+<span class="sd">    """</span>
+    <span class="n">internal_api</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">lib</span><span class="p">,</span> <span class="s2">"internal_api"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">internal_api</span> <span class="o">==</span> <span class="s2">"mkl"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">internal_api</span> <span class="o">==</span> <span class="s2">"openblas"</span>
+        <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">lib</span><span class="p">,</span> <span class="s2">"threading_layer"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"openmp"</span>
+        <span class="ow">and</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">!=</span> <span class="s2">"win32"</span>
+        <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">OpenBLASController</span><span class="p">,</span> <span class="s2">"clear_controlling_thread"</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
+<div class="viewcode-block" id="blas_single_thread">
+<a class="viewcode-back" href="../../../reference/dipy.accel.html#dipy.accel.parallel.blas_single_thread">[docs]</a>
+<span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">blas_single_thread</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">"""Run a block with loaded BLAS libraries limited to one thread.</span>
+
+<span class="sd">    Useful around threaded or OpenMP loops that make many small BLAS calls,</span>
+<span class="sd">    which would otherwise wake multithreaded BLAS worker pools and</span>
+<span class="sd">    oversubscribe CPU cores. Handles both per-thread BLAS libraries (MKL, and</span>
+<span class="sd">    POSIX OpenMP OpenBLAS under ``threadpoolctl &gt;= 3.8``, where each thread</span>
+<span class="sd">    saves and restores its own limit) and process-wide BLAS libraries</span>
+<span class="sd">    (pthreads/Windows OpenBLAS, OpenMP OpenBLAS under ``threadpoolctl &lt; 3.8``,</span>
+<span class="sd">    BLIS, and FlexiBLAS, coordinated via a lock and reference count).</span>
+
+<span class="sd">    Yields</span>
+<span class="sd">    ------</span>
+<span class="sd">    None</span>
+<span class="sd">        Control returns to the caller while BLAS is held to one thread.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    threadpool_controller : Process-wide threadpoolctl controller.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; from dipy.accel.parallel import blas_single_thread</span>
+<span class="sd">    &gt;&gt;&gt; with blas_single_thread():</span>
+<span class="sd">    ...     pass</span>
+<span class="sd">    """</span>
+    <span class="k">global</span> <span class="n">_BLAS_DEPTH</span><span class="p">,</span> <span class="n">_BLAS_SHARED_ORIG</span>
+    <span class="n">blas_libs</span> <span class="o">=</span> <span class="n">threadpool_controller</span><span class="p">()</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">user_api</span><span class="o">=</span><span class="s2">"blas"</span><span class="p">)</span><span class="o">.</span><span class="n">lib_controllers</span>
+    <span class="n">per_thread</span> <span class="o">=</span> <span class="p">[</span><span class="n">lib</span> <span class="k">for</span> <span class="n">lib</span> <span class="ow">in</span> <span class="n">blas_libs</span> <span class="k">if</span> <span class="n">_is_per_thread_blas</span><span class="p">(</span><span class="n">lib</span><span class="p">)]</span>
+    <span class="n">shared</span> <span class="o">=</span> <span class="p">[</span><span class="n">lib</span> <span class="k">for</span> <span class="n">lib</span> <span class="ow">in</span> <span class="n">blas_libs</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_per_thread_blas</span><span class="p">(</span><span class="n">lib</span><span class="p">)]</span>
+
+    <span class="n">saved_local</span> <span class="o">=</span> <span class="p">[(</span><span class="n">lib</span><span class="p">,</span> <span class="n">lib</span><span class="o">.</span><span class="n">num_threads</span><span class="p">)</span> <span class="k">for</span> <span class="n">lib</span> <span class="ow">in</span> <span class="n">per_thread</span><span class="p">]</span>
+    <span class="n">entered_shared</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">lib</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">saved_local</span><span class="p">:</span>
+            <span class="n">lib</span><span class="o">.</span><span class="n">set_num_threads</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">shared</span><span class="p">:</span>
+            <span class="k">with</span> <span class="n">_BLAS_LOCK</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">_BLAS_DEPTH</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="n">_clear_openblas_controlling_thread</span><span class="p">()</span>
+                    <span class="n">_BLAS_SHARED_ORIG</span> <span class="o">=</span> <span class="p">[(</span><span class="n">lib</span><span class="p">,</span> <span class="n">lib</span><span class="o">.</span><span class="n">num_threads</span><span class="p">)</span> <span class="k">for</span> <span class="n">lib</span> <span class="ow">in</span> <span class="n">shared</span><span class="p">]</span>
+                    <span class="k">for</span> <span class="n">lib</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_BLAS_SHARED_ORIG</span><span class="p">:</span>
+                        <span class="n">lib</span><span class="o">.</span><span class="n">set_num_threads</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+                <span class="n">_BLAS_DEPTH</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="n">entered_shared</span> <span class="o">=</span> <span class="kc">True</span>
+
+        <span class="k">yield</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">entered_shared</span><span class="p">:</span>
+            <span class="k">with</span> <span class="n">_BLAS_LOCK</span><span class="p">:</span>
+                <span class="n">_BLAS_DEPTH</span> <span class="o">-=</span> <span class="mi">1</span>
+                <span class="k">if</span> <span class="n">_BLAS_DEPTH</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">_BLAS_SHARED_ORIG</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">_clear_openblas_controlling_thread</span><span class="p">()</span>
+                    <span class="k">for</span> <span class="n">lib</span><span class="p">,</span> <span class="n">orig</span> <span class="ow">in</span> <span class="n">_BLAS_SHARED_ORIG</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="n">orig</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                            <span class="n">lib</span><span class="o">.</span><span class="n">set_num_threads</span><span class="p">(</span><span class="n">orig</span><span class="p">)</span>
+                    <span class="n">_clear_openblas_controlling_thread</span><span class="p">()</span>
+                    <span class="n">_BLAS_SHARED_ORIG</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">for</span> <span class="n">lib</span><span class="p">,</span> <span class="n">orig</span> <span class="ow">in</span> <span class="n">saved_local</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">orig</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">lib</span><span class="o">.</span><span class="n">set_num_threads</span><span class="p">(</span><span class="n">orig</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="available_ram">
+<a class="viewcode-back" href="../../../reference/dipy.accel.html#dipy.accel.parallel.available_ram">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">available_ram</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Estimate available RAM in bytes using stdlib only.</span>
 
 <span class="sd">    * **Linux** — reads ``MemAvailable`` from ``/proc/meminfo`` (accurate).</span>
@@ -939,6 +1059,15 @@ document.write(`
 <span class="sd">    * **macOS / other POSIX** — returns half of total physical RAM via</span>
 <span class="sd">      ``os.sysconf`` (conservative approximation).</span>
 <span class="sd">    * **Fallback** — 4 GiB when none of the above succeed.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    int</span>
+<span class="sd">        Estimated available RAM in bytes.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    auto_ray_chunk_size : Compute a memory-aware chunk size for Ray jobs.</span>
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">platform</span>
 
@@ -975,9 +1104,11 @@ document.write(`
             <span class="n">pages</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">sysconf</span><span class="p">(</span><span class="s2">"SC_PHYS_PAGES"</span><span class="p">)</span>
             <span class="n">page_size</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">sysconf</span><span class="p">(</span><span class="s2">"SC_PAGE_SIZE"</span><span class="p">)</span>
             <span class="k">return</span> <span class="p">(</span><span class="n">pages</span> <span class="o">*</span> <span class="n">page_size</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span>
-    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+        <span class="c1"># no /proc/meminfo, no such sysconf name, or no such library call</span>
         <span class="k">pass</span>
-    <span class="k">return</span> <span class="mi">4</span> <span class="o">*</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">3</span>
+    <span class="k">return</span> <span class="mi">4</span> <span class="o">*</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">3</span></div>
+
 
 
 <div class="viewcode-block" id="auto_ray_chunk_size">
@@ -1017,7 +1148,7 @@ document.write(`
 <span class="sd">          N_par = n_vox // (n_jobs * 8)   (only applied when n_vox is given)</span>
 
 <span class="sd">    Final result: ``clamp(min(N_mem, N_par), lo=N_min)``.  Available RAM</span>
-<span class="sd">    is detected via :func:`_available_ram` (stdlib only, no extra</span>
+<span class="sd">    is detected via :func:`available_ram` (stdlib only, no extra</span>
 <span class="sd">    dependencies).</span>
 
 <span class="sd">    Parameters</span>
@@ -1048,7 +1179,7 @@ document.write(`
 
     <span class="n">n_jobs</span> <span class="o">=</span> <span class="n">determine_num_processes</span><span class="p">(</span><span class="n">n_jobs</span> <span class="k">if</span> <span class="n">n_jobs</span> <span class="o">!=</span> <span class="mi">0</span> <span class="k">else</span> <span class="mi">1</span><span class="p">)</span>
 
-    <span class="n">available</span> <span class="o">=</span> <span class="n">_available_ram</span><span class="p">()</span>
+    <span class="n">available</span> <span class="o">=</span> <span class="n">available_ram</span><span class="p">()</span>
 
     <span class="n">ray_budget</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">available</span> <span class="o">*</span> <span class="n">ram_fraction</span> <span class="o">-</span> <span class="n">shared_obj_nbytes</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
     <span class="n">bytes_per_voxel</span> <span class="o">=</span> <span class="n">n_gradients</span> <span class="o">*</span> <span class="mi">4</span> <span class="o">+</span> <span class="n">output_bytes_per_voxel</span>

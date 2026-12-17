@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>accel &#8212; dipy 1.13.0.dev0+git20261217.a99cdea documentation</title>
+    <title>accel &#8212; dipy 1.13.0.dev0+git20261217.e602708 documentation</title>
   
   
   
@@ -45,7 +45,7 @@
   
 <link rel="stylesheet" href="../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../_static/documentation_options.js?v=c287c42a"></script>
+    <script src="../_static/documentation_options.js?v=49347456"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -943,6 +943,12 @@ document.write(`
 <tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.parallel.threadpool_controller" title="dipy.accel.parallel.threadpool_controller"><code class="xref py py-obj docutils literal notranslate"><span class="pre">threadpool_controller</span></code></a>()</p></td>
 <td><p>Return the process-wide threadpoolctl controller.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.parallel.blas_single_thread" title="dipy.accel.parallel.blas_single_thread"><code class="xref py py-obj docutils literal notranslate"><span class="pre">blas_single_thread</span></code></a>()</p></td>
+<td><p>Run a block with loaded BLAS libraries limited to one thread.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.accel.parallel.available_ram" title="dipy.accel.parallel.available_ram"><code class="xref py py-obj docutils literal notranslate"><span class="pre">available_ram</span></code></a>()</p></td>
+<td><p>Estimate available RAM in bytes using stdlib only.</p></td>
+</tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#dipy.accel.parallel.auto_ray_chunk_size" title="dipy.accel.parallel.auto_ray_chunk_size"><code class="xref py py-obj docutils literal notranslate"><span class="pre">auto_ray_chunk_size</span></code></a>(*, n_jobs, n_gradients)</p></td>
 <td><p>Compute a memory- and efficiency-aware Ray chunk size.</p></td>
 </tr>
@@ -1054,13 +1060,15 @@ factor are slow, as that factor is transformed directly.</p>
 <dt class="sig sig-object py" id="dipy.accel.multiproc.determine_num_processes">
 <span class="sig-prename descclassname"><span class="pre">dipy.accel.multiproc.</span></span><span class="sig-name descname"><span class="pre">determine_num_processes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">num_processes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/multiproc.html#determine_num_processes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.multiproc.determine_num_processes" title="Link to this definition">#</a></dt>
 <dd><p>Determine the effective number of processes for parallelization.</p>
+<p>Uses <a class="reference internal" href="#dipy.accel.multiproc.get_usable_cpu_affinity" title="dipy.accel.multiproc.get_usable_cpu_affinity"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_usable_cpu_affinity()</span></code></a> so that CPU affinity limits set by
+containers, cgroups, or job schedulers (such as SLURM) are respected.</p>
 <ul class="simple">
-<li><p>For <code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">=</span> <span class="pre">None</span></code>, return the number of cores from
-<code class="docutils literal notranslate"><span class="pre">cpu_count()</span></code>.</p></li>
+<li><p>For <code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">=</span> <span class="pre">None</span></code>, return the number of usable CPU cores.</p></li>
 <li><p>For <code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, return this value.</p></li>
-<li><p>For <code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>, return <code class="docutils literal notranslate"><span class="pre">cpu_count()</span> <span class="pre">+</span> <span class="pre">num_processes</span> <span class="pre">+</span> <span class="pre">1</span></code>, so
-<code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">=</span> <span class="pre">-1</span></code> uses all cores.</p></li>
-<li><p>For <code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">=</span> <span class="pre">0</span></code>, raise a ValueError.</p></li>
+<li><p>For <code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>, return the number of usable CPU cores minus
+<code class="docutils literal notranslate"><span class="pre">abs(num_processes)</span> <span class="pre">-</span> <span class="pre">1</span></code> (clamped to at least 1). In particular,
+<code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">=</span> <span class="pre">-1</span></code> uses all usable cores.</p></li>
+<li><p>For <code class="docutils literal notranslate"><span class="pre">num_processes</span> <span class="pre">=</span> <span class="pre">0</span></code>, raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
 </ul>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1071,11 +1079,26 @@ factor are slow, as that factor is transformed directly.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>int</dt><dd><p>Number of processes to use.</p>
+<dt>int</dt><dd><p>Effective number of processes to spawn.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">num_processes</span></code> is neither an <code class="docutils literal notranslate"><span class="pre">int</span></code> nor <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">num_processes</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
 </dd>
 </dl>
 </dd>
 </dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.accel.multiproc.get_usable_cpu_affinity" title="dipy.accel.multiproc.get_usable_cpu_affinity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_usable_cpu_affinity</span></code></a></dt><dd><p>Return the CPU core IDs available to this process.</p>
+</dd>
+</dl>
+</div>
 </dd></dl>
 
 </section>
@@ -1093,11 +1116,18 @@ exposes one, and falls back to the machine core count otherwise.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>cpus</strong><span class="classifier">set of int</span></dt><dd><p>Usable core IDs. Never empty.</p>
+<dt>set of int</dt><dd><p>Usable CPU core IDs (never empty).</p>
 </dd>
 </dl>
 </dd>
 </dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.accel.multiproc.determine_num_processes" title="dipy.accel.multiproc.determine_num_processes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">determine_num_processes</span></code></a></dt><dd><p>Resolve an effective process count.</p>
+</dd>
+</dl>
+</div>
 </dd></dl>
 
 </section>
@@ -1119,11 +1149,86 @@ OpenBLAS shipped in the scipy wheels).</p>
 </dl>
 </dd>
 </dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.accel.parallel.blas_single_thread" title="dipy.accel.parallel.blas_single_thread"><code class="xref py py-obj docutils literal notranslate"><span class="pre">blas_single_thread</span></code></a></dt><dd><p>Thread-safe context manager limiting BLAS to one thread.</p>
+</dd>
+</dl>
+</div>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">dipy.accel.parallel</span><span class="w"> </span><span class="kn">import</span> <span class="n">threadpool_controller</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">threadpool_controller</span><span class="p">()</span><span class="o">.</span><span class="n">limit</span><span class="p">(</span><span class="n">limits</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">user_api</span><span class="o">=</span><span class="s2">"blas"</span><span class="p">):</span>
 <span class="gp">... </span>    <span class="k">pass</span>
 </pre></div>
+</div>
+</dd></dl>
+
+</section>
+<section id="blas-single-thread">
+<h3>blas_single_thread<a class="headerlink" href="#blas-single-thread" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.parallel.blas_single_thread">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.parallel.</span></span><span class="sig-name descname"><span class="pre">blas_single_thread</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/parallel.html#blas_single_thread"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.parallel.blas_single_thread" title="Link to this definition">#</a></dt>
+<dd><p>Run a block with loaded BLAS libraries limited to one thread.</p>
+<p>Useful around threaded or OpenMP loops that make many small BLAS calls,
+which would otherwise wake multithreaded BLAS worker pools and
+oversubscribe CPU cores. Handles both per-thread BLAS libraries (MKL, and
+POSIX OpenMP OpenBLAS under <code class="docutils literal notranslate"><span class="pre">threadpoolctl</span> <span class="pre">&gt;=</span> <span class="pre">3.8</span></code>, where each thread
+saves and restores its own limit) and process-wide BLAS libraries
+(pthreads/Windows OpenBLAS, OpenMP OpenBLAS under <code class="docutils literal notranslate"><span class="pre">threadpoolctl</span> <span class="pre">&lt;</span> <span class="pre">3.8</span></code>,
+BLIS, and FlexiBLAS, coordinated via a lock and reference count).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Yields<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>None</dt><dd><p>Control returns to the caller while BLAS is held to one thread.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.accel.parallel.threadpool_controller" title="dipy.accel.parallel.threadpool_controller"><code class="xref py py-obj docutils literal notranslate"><span class="pre">threadpool_controller</span></code></a></dt><dd><p>Process-wide threadpoolctl controller.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">dipy.accel.parallel</span><span class="w"> </span><span class="kn">import</span> <span class="n">blas_single_thread</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">blas_single_thread</span><span class="p">():</span>
+<span class="gp">... </span>    <span class="k">pass</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</section>
+<section id="available-ram">
+<h3>available_ram<a class="headerlink" href="#available-ram" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.accel.parallel.available_ram">
+<span class="sig-prename descclassname"><span class="pre">dipy.accel.parallel.</span></span><span class="sig-name descname"><span class="pre">available_ram</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/accel/parallel.html#available_ram"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.accel.parallel.available_ram" title="Link to this definition">#</a></dt>
+<dd><p>Estimate available RAM in bytes using stdlib only.</p>
+<ul class="simple">
+<li><p><strong>Linux</strong> — reads <code class="docutils literal notranslate"><span class="pre">MemAvailable</span></code> from <code class="docutils literal notranslate"><span class="pre">/proc/meminfo</span></code> (accurate).</p></li>
+<li><p><strong>Windows</strong> — queries <code class="docutils literal notranslate"><span class="pre">GlobalMemoryStatusEx</span></code> via <code class="docutils literal notranslate"><span class="pre">ctypes</span></code> (accurate).</p></li>
+<li><p><strong>macOS / other POSIX</strong> — returns half of total physical RAM via
+<code class="docutils literal notranslate"><span class="pre">os.sysconf</span></code> (conservative approximation).</p></li>
+<li><p><strong>Fallback</strong> — 4 GiB when none of the above succeed.</p></li>
+</ul>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>int</dt><dd><p>Estimated available RAM in bytes.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.accel.parallel.auto_ray_chunk_size" title="dipy.accel.parallel.auto_ray_chunk_size"><code class="xref py py-obj docutils literal notranslate"><span class="pre">auto_ray_chunk_size</span></code></a></dt><dd><p>Compute a memory-aware chunk size for Ray jobs.</p>
+</dd>
+</dl>
 </div>
 </dd></dl>
 
@@ -1160,7 +1265,7 @@ the scheduler can load-balance across workers:</p>
 </li>
 </ul>
 <p>Final result: <code class="docutils literal notranslate"><span class="pre">clamp(min(N_mem,</span> <span class="pre">N_par),</span> <span class="pre">lo=N_min)</span></code>.  Available RAM
-is detected via <code class="xref py py-func docutils literal notranslate"><span class="pre">_available_ram()</span></code> (stdlib only, no extra
+is detected via <a class="reference internal" href="#dipy.accel.parallel.available_ram" title="dipy.accel.parallel.available_ram"><code class="xref py py-func docutils literal notranslate"><span class="pre">available_ram()</span></code></a> (stdlib only, no extra
 dependencies).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1851,6 +1956,14 @@ when not given.</p>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#threadpool-controller">threadpool_controller</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.parallel.threadpool_controller"><code class="docutils literal notranslate"><span class="pre">threadpool_controller()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#blas-single-thread">blas_single_thread</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.parallel.blas_single_thread"><code class="docutils literal notranslate"><span class="pre">blas_single_thread()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#available-ram">available_ram</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.accel.parallel.available_ram"><code class="docutils literal notranslate"><span class="pre">available_ram()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#auto-ray-chunk-size">auto_ray_chunk_size</a><ul class="nav section-nav flex-column">

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>align &#8212; dipy 1.13.0.dev0+git20261217.a99cdea documentation</title>
+    <title>align &#8212; dipy 1.13.0.dev0+git20261217.e602708 documentation</title>
   
   
   
@@ -45,7 +45,7 @@
   
 <link rel="stylesheet" href="../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../_static/documentation_options.js?v=c287c42a"></script>
+    <script src="../_static/documentation_options.js?v=49347456"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -1313,6 +1313,126 @@ metric with the input images with different levels of smoothing.</p>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#dipy.align.streamwarp.bundlewarp_shape_analysis" title="dipy.align.streamwarp.bundlewarp_shape_analysis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bundlewarp_shape_analysis</span></code></a>(moving_aligned, ...)</p></td>
 <td><p>Calculate bundle shape difference profile.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="module-dipy.align.sucor">
+<span id="module-align-sucor"></span><h2>Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">align.sucor</span></code><a class="headerlink" href="#module-dipy.align.sucor" title="Link to this heading">#</a></h2>
+<p>SUCOR: susceptibility distortion correction of opposite phase-encoding EPI.</p>
+<p>SUCOR estimates one scalar displacement field along the phase-encoding (PE)
+axis from a pair of EPI volumes acquired with opposite PE polarity (a
+blip-up/blip-down b0 pair in diffusion MRI, or a spin-echo fieldmap pair in
+functional MRI), and corrects every volume of the data with a mass-conserving
+pullback of that field.</p>
+<p>The pipeline:</p>
+<ol class="arabic simple" start="0">
+<li><p>Inter-arm rigid alignment: head motion between the two acquisitions,
+estimated together with a smooth field.</p></li>
+<li><p>Inter-arm gain: smooth intensity ratio of the two acquisitions.</p></li>
+<li><p>Column-wise optimal transport: closed-form raw displacement field.</p></li>
+<li><p>Charbonnier regularization: edge-preserving, B0-realistic field.</p></li>
+<li><p>Edge-aware fluid CDF-SSD refinement: intensity polish with a heavy-ball
+optimizer, ended by a projection onto <code class="docutils literal notranslate"><span class="pre">|du/dPE|</span> <span class="pre">&lt;</span> <span class="pre">1</span></code>.</p></li>
+<li><p>Mass-conserving CDF pullback: the corrected images.</p></li>
+</ol>
+<p>Throughout the field-estimation stages the PE axis is moved to the last
+position (“PE-last”); lines along it are called columns. The estimation runs
+in float64 (Stages 2 and 3) and float32 (Stages 0 and 4), and the corrected
+images keep the dtype of the input.</p>
+<p>The stages run on the CPU, with NumPy, SciPy and Cython kernels. The
+refinement (Stage 4) can also run on a GPU through WebGPU, with the optional
+<code class="docutils literal notranslate"><span class="pre">wgpu</span></code> package.</p>
+<p><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a> runs the pipeline on opposite-PE pairs and <a class="reference internal" href="#dipy.align.sucor.sucor_bold" title="dipy.align.sucor.sucor_bold"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor_bold()</span></code></a>
+applies a fieldmap pair directly to an fMRI BOLD series. <a class="reference internal" href="#dipy.align.sucor.apply_field" title="dipy.align.sucor.apply_field"><code class="xref py py-func docutils literal notranslate"><span class="pre">apply_field()</span></code></a>
+applies a field to other data, <a class="reference internal" href="#dipy.align.sucor.rescale_field" title="dipy.align.sucor.rescale_field"><code class="xref py py-func docutils literal notranslate"><span class="pre">rescale_field()</span></code></a> adapts it to another
+readout time, <a class="reference internal" href="#dipy.align.sucor.field_jacobian" title="dipy.align.sucor.field_jacobian"><code class="xref py py-func docutils literal notranslate"><span class="pre">field_jacobian()</span></code></a> gives its Jacobian and
+<a class="reference internal" href="#dipy.align.sucor.minus_to_plus" title="dipy.align.sucor.minus_to_plus"><code class="xref py py-func docutils literal notranslate"><span class="pre">minus_to_plus()</span></code></a> moves the corrected PE- image onto the PE+ grid.</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.align.sucor.minus_to_plus" title="dipy.align.sucor.minus_to_plus"><code class="xref py py-obj docutils literal notranslate"><span class="pre">minus_to_plus</span></code></a>(data_minus, affine, voxel_size)</p></td>
+<td><p>Move the corrected PE- output of <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a> onto the PE+ grid.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.align.sucor.apply_field" title="dipy.align.sucor.apply_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_field</span></code></a>(data, field, *[, pe_axis, ...])</p></td>
+<td><p>Correct EPI data with a SUCOR displacement field.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.align.sucor.rescale_field" title="dipy.align.sucor.rescale_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rescale_field</span></code></a>(field, scale, *[, pe_axis])</p></td>
+<td><p>Rescale a SUCOR field for data with another EPI readout time.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.align.sucor.field_jacobian" title="dipy.align.sucor.field_jacobian"><code class="xref py py-obj docutils literal notranslate"><span class="pre">field_jacobian</span></code></a>(field, *[, pe_axis])</p></td>
+<td><p>Jacobian <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">+</span> <span class="pre">du/dx_PE</span></code> of the PE+ correction.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.align.sucor.field_compression" title="dipy.align.sucor.field_compression"><code class="xref py py-obj docutils literal notranslate"><span class="pre">field_compression</span></code></a>(field, *[, pe_axis])</p></td>
+<td><p>One-sided maximum PE gradient magnitude <code class="docutils literal notranslate"><span class="pre">max(|u[i+1]-u[i]|,</span> <span class="pre">|u[i]-u[i-1]|)</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.align.sucor.estimate_uncertainty" title="dipy.align.sucor.estimate_uncertainty"><code class="xref py py-obj docutils literal notranslate"><span class="pre">estimate_uncertainty</span></code></a>(data_plus, data_minus, ...)</p></td>
+<td><p>Per-voxel observability maps and optional noise-perturbation uncertainty.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sucor</span></code></a>(data_plus, data_minus, voxel_size, *)</p></td>
+<td><p>Susceptibility distortion correction of an opposite-PE EPI pair.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.align.sucor.sucor_bold" title="dipy.align.sucor.sucor_bold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sucor_bold</span></code></a>(bold, fmap_plus, fmap_minus, ...)</p></td>
+<td><p>Susceptibility distortion correction of an fMRI BOLD series.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="module-dipy.align.sucor_eddy">
+<span id="module-align-sucor-eddy"></span><h2>Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">align.sucor_eddy</span></code><a class="headerlink" href="#module-dipy.align.sucor_eddy" title="Link to this heading">#</a></h2>
+<p>Eddy-current and motion correction of a diffusion series, without a
+reference scan.</p>
+<p>Every volume is compared with a prediction of that same volume, made from all
+the other volumes by a Gaussian process over the gradient directions and
+b-values. The prediction has the contrast of the volume it predicts, so a
+high-b volume is never registered to a b0. For each volume the code estimates
+a rigid motion and a displacement field along the phase-encoding (PE) axis for
+the eddy currents (linear in space by default, or quadratic). The raw volume is
+corrected for eddy displacement, rigid motion and susceptibility distortion in
+a single composed trilinear interpolation with exact chain-rule Jacobian
+modulation. Prediction and estimation are repeated a few times.</p>
+<p>The rigid motion is found by least squares, together with a displacement along
+PE that is linear in position. Without that displacement the fit would take
+part of the eddy distortion for a rotation of the head.</p>
+<p>The Gaussian process has no settings to choose: its parameters are fitted to
+each dataset by maximising the marginal likelihood.</p>
+<p>The susceptibility field comes from <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor()</span></code></a>.
+<a class="reference internal" href="#dipy.align.sucor_eddy.eddy_correct_pair" title="dipy.align.sucor_eddy.eddy_correct_pair"><code class="xref py py-func docutils literal notranslate"><span class="pre">eddy_correct_pair()</span></code></a> corrects the two series of an opposite-PE
+acquisition, and <a class="reference internal" href="#dipy.align.sucor_eddy.eddy_correct_series" title="dipy.align.sucor_eddy.eddy_correct_series"><code class="xref py py-func docutils literal notranslate"><span class="pre">eddy_correct_series()</span></code></a> one series given its field.</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.align.sucor_eddy.estimate_volume_eddy_field" title="dipy.align.sucor_eddy.estimate_volume_eddy_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">estimate_volume_eddy_field</span></code></a>(acq, pred, pe_axis, *)</p></td>
+<td><p>Estimate the eddy field along PE that brings a volume onto its prediction.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.align.sucor_eddy.eddy_correct_series" title="dipy.align.sucor_eddy.eddy_correct_series"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eddy_correct_series</span></code></a>(series, bvals, bvecs, ...)</p></td>
+<td><p>Eddy-current and motion correction of one diffusion series.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.align.sucor_eddy.mean_b0_pair" title="dipy.align.sucor_eddy.mean_b0_pair"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mean_b0_pair</span></code></a>(data_plus, data_minus, ...)</p></td>
+<td><p>Mean b0 volume of each series of an opposite-PE pair.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.align.sucor_eddy.eddy_correct_pair" title="dipy.align.sucor_eddy.eddy_correct_pair"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eddy_correct_pair</span></code></a>(data_plus, data_minus, ...)</p></td>
+<td><p>Eddy-current, motion and susceptibility correction of an opposite-PE pair.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="module-dipy.align.sucor_webgpu">
+<span id="module-align-sucor-webgpu"></span><h2>Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">align.sucor_webgpu</span></code><a class="headerlink" href="#module-dipy.align.sucor_webgpu" title="Link to this heading">#</a></h2>
+<p>WebGPU backend of SUCOR’s fluid refinement (Stage 4).</p>
+<p>A level of the refinement (see <a class="reference internal" href="#module-dipy.align.sucor" title="dipy.align.sucor"><code class="xref py py-mod docutils literal notranslate"><span class="pre">dipy.align.sucor</span></code></a>) runs on the GPU in
+float32: the difference of the two corrected images, its gradient in the
+field, the Gaussian smoothing of the step and the denoise of the field. Each
+step reads back two numbers per PE line, the line’s sum of squared differences
+and its largest step, which decide the step length and when the level ends.</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.align.sucor_webgpu.unavailable_reason" title="dipy.align.sucor_webgpu.unavailable_reason"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unavailable_reason</span></code></a>()</p></td>
+<td><p>Return why SUCOR cannot run on WebGPU here, or None if available.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.align.sucor_webgpu.run_level" title="dipy.align.sucor_webgpu.run_level"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_level</span></code></a>(cdf_a, cdf_b, u, *, sigmas, order, ...)</p></td>
+<td><p>Run fluid-regularized descent for one Stage-4 level on the GPU.</p></td>
 </tr>
 </tbody>
 </table>
@@ -5902,6 +6022,867 @@ length of the bundle</p>
 </dd></dl>
 
 </section>
+<section id="minus-to-plus">
+<h3>minus_to_plus<a class="headerlink" href="#minus-to-plus" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor.minus_to_plus">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor.</span></span><span class="sig-name descname"><span class="pre">minus_to_plus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data_minus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">affine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">voxel_size</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor.html#minus_to_plus"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor.minus_to_plus" title="Link to this definition">#</a></dt>
+<dd><p>Move the corrected PE- output of <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a> onto the PE+ grid.</p>
+<p><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a> returns the PE- image in its own frame. This applies the
+rigid transform between the two acquisitions (cubic B-spline, per
+volume), for comparing or combining the two outputs voxel by voxel. It is
+a second interpolation of the PE- data, so use it for comparison and keep
+the image in its own frame as the corrected one.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>data_minus</strong><span class="classifier">ndarray, shape (X, Y, Z) or (X, Y, Z, T)</span></dt><dd><p>Corrected PE- image.</p>
+</dd>
+<dt><strong>affine</strong><span class="classifier">array, shape (4, 4), or None</span></dt><dd><p>Rigid transform between the acquisitions: <code class="docutils literal notranslate"><span class="pre">info[&quot;minus_affine&quot;]</span></code> of
+the <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a> call, or None if it has none (no motion was
+removed).</p>
+</dd>
+<dt><strong>voxel_size</strong><span class="classifier">sequence of 3 floats</span></dt><dd><p>Voxel sizes in mm.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ndarray</dt><dd><p><code class="docutils literal notranslate"><span class="pre">data_minus</span></code> on the PE+ grid, or <code class="docutils literal notranslate"><span class="pre">data_minus</span></code> itself when
+<code class="docutils literal notranslate"><span class="pre">affine</span></code> is None.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sucor</span></code></a></dt><dd><p>Estimate the displacement field and inter-arm rigid transform.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="apply-field">
+<h3>apply_field<a class="headerlink" href="#apply-field" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor.apply_field">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor.</span></span><span class="sig-name descname"><span class="pre">apply_field</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'plus'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interpolation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'linear'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_threads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">jacobian_modulation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor.html#apply_field"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor.apply_field" title="Link to this definition">#</a></dt>
+<dd><p>Correct EPI data with a SUCOR displacement field.</p>
+<p>Mass-conserving pullback of the cumulative sum along PE
+<a class="footnote-reference brackets" href="#footcite-chang1992" id="id36" role="doc-noteref"><span class="fn-bracket">[</span>14<span class="fn-bracket">]</span></a>:
+<code class="docutils literal notranslate"><span class="pre">corrected(x)</span> <span class="pre">=</span> <span class="pre">data(x</span> <span class="pre">+</span> <span class="pre">s</span> <span class="pre">u(x))</span> <span class="pre">|1</span> <span class="pre">+</span> <span class="pre">s</span> <span class="pre">du/dx|</span></code> with <code class="docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">+1</span></code> for data
+acquired with the PE+ polarity and <code class="docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">-1</span></code> for PE-. The pullback with
+the opposite sign is its (approximate) inverse, so
+<code class="docutils literal notranslate"><span class="pre">apply_field(image,</span> <span class="pre">field,</span> <span class="pre">pe_direction=&quot;minus&quot;)</span></code> simulates the PE+
+distortion of an undistorted <code class="docutils literal notranslate"><span class="pre">image</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>data</strong><span class="classifier">ndarray, shape (X, Y, Z) or (X, Y, Z, T)</span></dt><dd><p>EPI data, on the same grid as <code class="docutils literal notranslate"><span class="pre">field</span></code>.</p>
+</dd>
+<dt><strong>field</strong><span class="classifier">ndarray, shape (X, Y, Z)</span></dt><dd><p>Displacement along PE, in voxels (as returned by <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a>).</p>
+</dd>
+<dt><strong>pe_axis</strong><span class="classifier">int, optional</span></dt><dd><p>Phase-encoding axis of the voxel array.</p>
+</dd>
+<dt><strong>pe_direction</strong><span class="classifier">{‘plus’, ‘minus’}, optional</span></dt><dd><p>PE polarity of <code class="docutils literal notranslate"><span class="pre">data</span></code> relative to the field.</p>
+</dd>
+<dt><strong>interpolation</strong><span class="classifier">{‘linear’, ‘cubic’}, optional</span></dt><dd><p>Interpolation of the cumulative sum along PE: linear, or a monotone
+cubic that is sharper. Both conserve the sum along each line, except
+signal displaced past the field of view, and give non-negative output.</p>
+</dd>
+<dt><strong>num_threads</strong><span class="classifier">int, optional</span></dt><dd><p>Threads for 4-D data. If None, the usable CPUs (at most 8). Negative
+values count back from the number of CPUs.</p>
+</dd>
+<dt><strong>jacobian_modulation</strong><span class="classifier">bool, optional</span></dt><dd><p>Keep the Jacobian factor <code class="docutils literal notranslate"><span class="pre">|1</span> <span class="pre">+</span> <span class="pre">s</span> <span class="pre">du/dx|</span></code>, which conserves the signal
+sum along each PE line. This is right for spin-echo EPI. In
+gradient-echo data such as BOLD the signal of a voxel also depends on
+the dephasing within it, so the sum is not conserved: with False each
+output voxel is the mean of the signal over the interval it is drawn
+from.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ndarray</dt><dd><p>Corrected data with the same shape as <code class="docutils literal notranslate"><span class="pre">data</span></code> and floating-point dtype
+(<code class="docutils literal notranslate"><span class="pre">np.result_type(data.dtype,</span> <span class="pre">np.float32)</span></code>).</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sucor</span></code></a></dt><dd><p>Estimate a displacement field from an opposite-PE EPI pair.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.rescale_field" title="dipy.align.sucor.rescale_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rescale_field</span></code></a></dt><dd><p>Rescale a field for a different EPI readout time.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.field_jacobian" title="dipy.align.sucor.field_jacobian"><code class="xref py py-obj docutils literal notranslate"><span class="pre">field_jacobian</span></code></a></dt><dd><p>Compute the Jacobian map of a displacement field.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">References</p>
+<div class="docutils container" id="id37">
+<aside class="footnote-list brackets">
+<aside class="footnote brackets" id="footcite-chang1992" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span>14<span class="fn-bracket">]</span></span>
+<span class="backrefs">(<a role="doc-backlink" href="#id36">1</a>,<a role="doc-backlink" href="#id38">2</a>)</span>
+<p>Hsuan Chang and J. Michael Fitzpatrick. A technique for accurate magnetic resonance imaging in the presence of field inhomogeneities. <em>IEEE Transactions on Medical Imaging</em>, 11(3):319–329, 1992. URL: <a class="reference external" href="https://doi.org/10.1109/42.158935">https://doi.org/10.1109/42.158935</a>, <a class="reference external" href="https://doi.org/10.1109/42.158935">doi:10.1109/42.158935</a>.</p>
+</aside>
+</aside>
+</div>
+</dd></dl>
+
+</section>
+<section id="rescale-field">
+<h3>rescale_field<a class="headerlink" href="#rescale-field" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor.rescale_field">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor.</span></span><span class="sig-name descname"><span class="pre">rescale_field</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">field</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor.html#rescale_field"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor.rescale_field" title="Link to this definition">#</a></dt>
+<dd><p>Rescale a SUCOR field for data with another EPI readout time.</p>
+<p>The displacement in voxels is proportional to the total readout time of
+the EPI acquisition. A field estimated from one acquisition (e.g. a
+spin-echo fieldmap pair) corrects another one on the same grid (e.g. a
+BOLD series) after multiplication by the ratio of their total readout
+times. The rescaled field is projected onto <code class="docutils literal notranslate"><span class="pre">|du/dPE|</span> <span class="pre">&lt;=</span> <span class="pre">0.99</span></code> again, so
+that it stays invertible.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>field</strong><span class="classifier">ndarray, shape (X, Y, Z)</span></dt><dd><p>Displacement along PE, in voxels (as returned by <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a>).</p>
+</dd>
+<dt><strong>scale</strong><span class="classifier">float</span></dt><dd><p>Total readout time of the data the field will be applied to, divided
+by that of the pair it was estimated from.</p>
+</dd>
+<dt><strong>pe_axis</strong><span class="classifier">int, optional</span></dt><dd><p>Phase-encoding axis of the voxel array.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ndarray, shape (X, Y, Z)</dt><dd><p>Rescaled and diffeomorphism-projected field for <a class="reference internal" href="#dipy.align.sucor.apply_field" title="dipy.align.sucor.apply_field"><code class="xref py py-func docutils literal notranslate"><span class="pre">apply_field()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sucor</span></code></a></dt><dd><p>Estimate a displacement field from an opposite-PE EPI pair.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.apply_field" title="dipy.align.sucor.apply_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_field</span></code></a></dt><dd><p>Apply a displacement field to EPI data.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="field-jacobian">
+<h3>field_jacobian<a class="headerlink" href="#field-jacobian" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor.field_jacobian">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor.</span></span><span class="sig-name descname"><span class="pre">field_jacobian</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">field</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor.html#field_jacobian"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor.field_jacobian" title="Link to this definition">#</a></dt>
+<dd><p>Jacobian <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">+</span> <span class="pre">du/dx_PE</span></code> of the PE+ correction.</p>
+<p>Uses the edge discretization of the pullback. Values &lt;= 0 mark folding;
+the PE- Jacobian is <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">-</span> <span class="pre">J</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>field</strong><span class="classifier">ndarray, shape (X, Y, Z)</span></dt><dd><p>Displacement along PE, in voxels.</p>
+</dd>
+<dt><strong>pe_axis</strong><span class="classifier">int, optional</span></dt><dd><p>Phase-encoding axis of the voxel array.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ndarray, shape (X, Y, Z)</dt><dd><p>Jacobian of the PE+ correction at each voxel.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sucor</span></code></a></dt><dd><p>Estimate a displacement field from an opposite-PE EPI pair.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.apply_field" title="dipy.align.sucor.apply_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_field</span></code></a></dt><dd><p>Apply a displacement field to EPI data.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.field_compression" title="dipy.align.sucor.field_compression"><code class="xref py py-obj docutils literal notranslate"><span class="pre">field_compression</span></code></a></dt><dd><p>Compute one-sided maximum PE gradient magnitude.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="field-compression">
+<h3>field_compression<a class="headerlink" href="#field-compression" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor.field_compression">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor.</span></span><span class="sig-name descname"><span class="pre">field_compression</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">field</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor.html#field_compression"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor.field_compression" title="Link to this definition">#</a></dt>
+<dd><p>One-sided maximum PE gradient magnitude <code class="docutils literal notranslate"><span class="pre">max(|u[i+1]-u[i]|,</span> <span class="pre">|u[i]-u[i-1]|)</span></code>.</p>
+<p>Unlike a 2-voxel central difference, the one-sided maximum matches the
+diffeomorphic slope constraint enforced along PE lines (<code class="docutils literal notranslate"><span class="pre">|du/dPE|</span> <span class="pre">&lt;=</span> <span class="pre">0.99</span></code>)
+without diluting 1-voxel pile-up transitions. Values approaching 1 mark
+non-invertible signal pile-up where distinct anatomical locations collapse
+into the same voxel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>field</strong><span class="classifier">ndarray, shape (X, Y, Z)</span></dt><dd><p>Displacement along PE, in voxels (as returned by <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a>).</p>
+</dd>
+<dt><strong>pe_axis</strong><span class="classifier">int, optional</span></dt><dd><p>Phase-encoding axis of the voxel array.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ndarray, shape (X, Y, Z), dtype float32</dt><dd><p>One-sided maximum <code class="docutils literal notranslate"><span class="pre">|du/dx_PE|</span></code> at each voxel.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor.field_jacobian" title="dipy.align.sucor.field_jacobian"><code class="xref py py-obj docutils literal notranslate"><span class="pre">field_jacobian</span></code></a></dt><dd><p>Compute the PE+ Jacobian map of a displacement field.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.estimate_uncertainty" title="dipy.align.sucor.estimate_uncertainty"><code class="xref py py-obj docutils literal notranslate"><span class="pre">estimate_uncertainty</span></code></a></dt><dd><p>Compute observability and field-uncertainty maps.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sucor</span></code></a></dt><dd><p>Estimate a displacement field from an opposite-PE EPI pair.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="estimate-uncertainty">
+<h3>estimate_uncertainty<a class="headerlink" href="#estimate-uncertainty" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor.estimate_uncertainty">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor.</span></span><span class="sig-name descname"><span class="pre">estimate_uncertainty</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data_plus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_minus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">voxel_size</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">field</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">corr_plus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">corr_minus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">info</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b0_ref</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_samples</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">noise_sigma</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pileup_threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.85</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tau</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">align_arms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">harmonize_gain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field_scale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interpolation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'linear'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'cpu'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_threads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor.html#estimate_uncertainty"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor.estimate_uncertainty" title="Link to this definition">#</a></dt>
+<dd><p>Per-voxel observability maps and optional noise-perturbation uncertainty.</p>
+<p>Computes physical observability maps from the displacement field and
+corrected opposite-PE pair, and optionally estimates per-voxel field
+standard deviation by re-running <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a> on <code class="docutils literal notranslate"><span class="pre">n_samples</span></code> seeded
+Gaussian noise perturbations of the 3-D reference pair.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>data_plus, data_minus</strong><span class="classifier">ndarray, shape (X, Y, Z) or (X, Y, Z, N)</span></dt><dd><p>Opposite-PE volumes or 4-D series.</p>
+</dd>
+<dt><strong>voxel_size</strong><span class="classifier">sequence of 3 floats</span></dt><dd><p>Voxel dimensions (mm).</p>
+</dd>
+<dt><strong>field</strong><span class="classifier">ndarray, shape (X, Y, Z), optional</span></dt><dd><p>Pre-computed displacement field from <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a>. If None,
+<a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a> is run once on the reference pair.</p>
+</dd>
+<dt><strong>corr_plus, corr_minus</strong><span class="classifier">ndarray, optional</span></dt><dd><p>Pre-computed corrected PE+ and PE- images (3-D or 4-D) corrected with
+the unscaled reference-pair field (<code class="docutils literal notranslate"><span class="pre">field_scale</span> <span class="pre">==</span> <span class="pre">1</span></code>). When omitted,
+or when <code class="docutils literal notranslate"><span class="pre">field_scale</span> <span class="pre">!=</span> <span class="pre">1</span></code> and <code class="docutils literal notranslate"><span class="pre">info</span></code> does not record
+<code class="docutils literal notranslate"><span class="pre">field_scale</span> <span class="pre">==</span> <span class="pre">1.0</span></code>, the reference pair is corrected with the
+unscaled field (<code class="docutils literal notranslate"><span class="pre">info[&quot;field_unscaled&quot;]</span></code> when present, otherwise
+<code class="docutils literal notranslate"><span class="pre">field</span> <span class="pre">/</span> <span class="pre">field_scale</span></code>) so that <code class="docutils literal notranslate"><span class="pre">misfit</span></code> always measures the
+residual between the reference pair at its own readout time.</p>
+</dd>
+<dt><strong>info</strong><span class="classifier">dict, optional</span></dt><dd><p>Diagnostics dictionary returned by <code class="docutils literal notranslate"><span class="pre">sucor(...,</span> <span class="pre">return_info=True)</span></code>;
+used to align <code class="docutils literal notranslate"><span class="pre">corr_minus</span></code> onto the PE+ grid when Stage 0 moved the
+PE- arm, and to recover the exact unscaled field when
+<code class="docutils literal notranslate"><span class="pre">field_scale</span> <span class="pre">!=</span> <span class="pre">1</span></code>.</p>
+</dd>
+<dt><strong>pe_axis</strong><span class="classifier">int, optional</span></dt><dd><p>Phase-encoding axis of the voxel array (0, 1 or 2).</p>
+</dd>
+<dt><strong>b0_ref</strong><span class="classifier">int or pair of int, optional</span></dt><dd><p>Volume index used when 4-D inputs are passed; a pair gives that of
+the PE+ and of the PE- data.</p>
+</dd>
+<dt><strong>n_samples</strong><span class="classifier">int, optional</span></dt><dd><p>Number of noise-perturbed solves (0 to skip sampling, or &gt;= 2).</p>
+</dd>
+<dt><strong>noise_sigma</strong><span class="classifier">float, optional</span></dt><dd><p>Additive Gaussian noise standard deviation for perturbations. When
+None, estimated from slice-axis second differences inside the head.</p>
+</dd>
+<dt><strong>pileup_threshold</strong><span class="classifier">float, optional</span></dt><dd><p>Threshold in <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">1]</span></code> applied to <code class="docutils literal notranslate"><span class="pre">compression</span></code> to form
+<code class="docutils literal notranslate"><span class="pre">pileup_mask</span></code> (default 0.85).</p>
+</dd>
+<dt><strong>seed</strong><span class="classifier">int, optional</span></dt><dd><p>Random seed for noise perturbations.</p>
+</dd>
+<dt><strong>tau</strong><span class="classifier">float, optional</span></dt><dd><p>Edge knee of Charbonnier regularization, forwarded to <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a>.</p>
+</dd>
+<dt><strong>refine</strong><span class="classifier">bool, optional</span></dt><dd><p>Whether to run Stage-4 refinement, forwarded to <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a>.</p>
+</dd>
+<dt><strong>align_arms</strong><span class="classifier">bool, optional</span></dt><dd><p>Whether to run Stage-0 alignment, forwarded to <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a>.</p>
+</dd>
+<dt><strong>harmonize_gain</strong><span class="classifier">bool, optional</span></dt><dd><p>Whether to run Stage-1 gain matching, forwarded to <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a>.</p>
+</dd>
+<dt><strong>field_scale</strong><span class="classifier">float, optional</span></dt><dd><p>Readout-time scale factor, forwarded to <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a>.</p>
+</dd>
+<dt><strong>interpolation</strong><span class="classifier">{‘linear’, ‘cubic’}, optional</span></dt><dd><p>CDF pullback interpolation order, forwarded to <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a>.</p>
+</dd>
+<dt><strong>device</strong><span class="classifier">{‘cpu’, ‘webgpu’, ‘auto’}, optional</span></dt><dd><p>Execution device for Stage 4, forwarded to <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a>.</p>
+</dd>
+<dt><strong>num_threads</strong><span class="classifier">int or None, optional</span></dt><dd><p>CPU thread count, forwarded to <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor()</span></code></a>.</p>
+</dd>
+<dt><strong>verbose</strong><span class="classifier">bool, optional</span></dt><dd><p>Log progress of the initial solve if <code class="docutils literal notranslate"><span class="pre">field</span></code> is None.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p>Dictionary with keys <code class="docutils literal notranslate"><span class="pre">compression</span></code> (float32), <code class="docutils literal notranslate"><span class="pre">pileup_mask</span></code> (bool),
+<code class="docutils literal notranslate"><span class="pre">misfit</span></code> (float32), <code class="docutils literal notranslate"><span class="pre">field_sd</span></code> (float32 or None), <code class="docutils literal notranslate"><span class="pre">noise_sigma</span></code>
+(float or None), and <code class="docutils literal notranslate"><span class="pre">pileup_threshold</span></code> (float).</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sucor</span></code></a></dt><dd><p>Estimate the susceptibility displacement field.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.field_compression" title="dipy.align.sucor.field_compression"><code class="xref py py-obj docutils literal notranslate"><span class="pre">field_compression</span></code></a></dt><dd><p>Compute the one-sided PE compression map directly.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="sucor">
+<h3>sucor<a class="headerlink" href="#sucor" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor.sucor">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor.</span></span><span class="sig-name descname"><span class="pre">sucor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data_plus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_minus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">voxel_size</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b0_ref</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tau</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">align_arms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">harmonize_gain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field_scale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interpolation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'linear'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'cpu'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_threads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_info</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor.html#sucor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor.sucor" title="Link to this definition">#</a></dt>
+<dd><p>Susceptibility distortion correction of an opposite-PE EPI pair.</p>
+<p>EPI images are displaced along the phase-encoding (PE) axis by the
+susceptibility-induced field, in opposite directions for opposite PE
+polarities <a class="footnote-reference brackets" href="#footcite-chang1992" id="id38" role="doc-noteref"><span class="fn-bracket">[</span>14<span class="fn-bracket">]</span></a>, <a class="footnote-reference brackets" href="#footcite-andersson2003" id="id39" role="doc-noteref"><span class="fn-bracket">[</span>15<span class="fn-bracket">]</span></a>. The
+displacement field is estimated from one PE+/PE- volume pair (the b0
+pair in diffusion MRI, or a spin-echo fieldmap pair in fMRI), then
+applied to every volume of the data with a mass-conserving pullback.</p>
+<p>The field is kept invertible for both acquisitions,
+<code class="docutils literal notranslate"><span class="pre">|du/dPE|</span> <span class="pre">&lt;=</span> <span class="pre">0.99</span></code>: it is projected onto that bound at the end of the
+estimation, and again after it is resampled into the PE- acquisition’s
+frame.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>data_plus, data_minus</strong><span class="classifier">ndarray, shape (X, Y, Z) or (X, Y, Z, T)</span></dt><dd><p>Data acquired with opposite PE polarity, on the same grid. The two
+may have different numbers of volumes, for example a diffusion series
+and a single b0 image; a 3-D input is used as it is.</p>
+</dd>
+<dt><strong>voxel_size</strong><span class="classifier">sequence of 3 floats</span></dt><dd><p>Voxel sizes in mm.</p>
+</dd>
+<dt><strong>pe_axis</strong><span class="classifier">int, optional</span></dt><dd><p>Phase-encoding axis of the voxel array.</p>
+</dd>
+<dt><strong>b0_ref</strong><span class="classifier">int or pair of int, optional</span></dt><dd><p>Volume of 4-D inputs the field is estimated from. It should have the
+same contrast in both series (a b0 in diffusion MRI). A pair gives
+the volume of <code class="docutils literal notranslate"><span class="pre">data_plus</span></code> and that of <code class="docutils literal notranslate"><span class="pre">data_minus</span></code>.</p>
+</dd>
+<dt><strong>tau</strong><span class="classifier">float, optional</span></dt><dd><p>Edge knee of the Charbonnier regularization of the field, in units of
+the field noise across PE. Lower gives a sharper, noisier field.</p>
+</dd>
+<dt><strong>refine</strong><span class="classifier">bool, optional</span></dt><dd><p>Refine the regularized field on the image intensities (Stage 4).</p>
+</dd>
+<dt><strong>align_arms</strong><span class="classifier">bool, optional</span></dt><dd><p>Estimate and remove rigid motion between the two acquisitions
+(Stage 0).</p>
+</dd>
+<dt><strong>harmonize_gain</strong><span class="classifier">bool, optional</span></dt><dd><p>Estimate and remove the smooth intensity ratio of the two
+acquisitions before the field estimation (Stage 1). The field is
+applied to the original data.</p>
+</dd>
+<dt><strong>field_scale</strong><span class="classifier">float, optional</span></dt><dd><p>Factor the estimated field is multiplied by before the data are
+corrected. The displacement in voxels is proportional to the total
+readout time of the EPI acquisition, so this is the readout time of
+the data to correct divided by that of the volumes the field is
+estimated from, when the two differ. The rescaled field is projected
+onto the invertibility bound again, and it is the field returned.</p>
+</dd>
+<dt><strong>interpolation</strong><span class="classifier">{‘linear’, ‘cubic’}, optional</span></dt><dd><p>Interpolation of the cumulative sum along PE in the correction:
+linear, or a monotone cubic that is sharper. Both conserve the sum
+along each line, except signal displaced past the field of view, and
+give non-negative output.</p>
+</dd>
+<dt><strong>device</strong><span class="classifier">{‘cpu’, ‘webgpu’, ‘auto’}, optional</span></dt><dd><p>Where the refinement (Stage 4) runs: on the CPU, or on a GPU through
+WebGPU, which needs the <code class="docutils literal notranslate"><span class="pre">wgpu</span></code> package. ‘auto’ takes the GPU where
+one is found. The other stages always run on the CPU. On the CPU the
+field does not depend on the thread count; on a GPU it agrees with
+the CPU’s to rounding, amplified by the iteration.</p>
+</dd>
+<dt><strong>num_threads</strong><span class="classifier">int, optional</span></dt><dd><p>CPU threads. If None, all usable CPUs. Negative values count back
+from the number of CPUs.</p>
+</dd>
+<dt><strong>return_info</strong><span class="classifier">bool, optional</span></dt><dd><p>Also return a dict of diagnostics.</p>
+</dd>
+<dt><strong>verbose</strong><span class="classifier">bool, optional</span></dt><dd><p>Log the progress of each stage.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>corrected_plus, corrected_minus</strong><span class="classifier">ndarray</span></dt><dd><p>Corrected data, same shape and dtype as the input. Each is in the
+frame of its own acquisition: with motion, <code class="docutils literal notranslate"><span class="pre">corrected_minus</span></code> is the
+PE- data corrected with the field resampled into that frame, not
+moved onto the PE+ grid (<a class="reference internal" href="#dipy.align.sucor.minus_to_plus" title="dipy.align.sucor.minus_to_plus"><code class="xref py py-func docutils literal notranslate"><span class="pre">minus_to_plus()</span></code></a> does that).</p>
+</dd>
+<dt><strong>field</strong><span class="classifier">ndarray, shape (X, Y, Z)</span></dt><dd><p>Displacement along PE in voxels, PE+ frame.</p>
+</dd>
+<dt><strong>info</strong><span class="classifier">dict</span></dt><dd><p>Only if <code class="docutils literal notranslate"><span class="pre">return_info</span></code>. <code class="docutils literal notranslate"><span class="pre">arm_alignment</span></code> (Stage 0; its <code class="docutils literal notranslate"><span class="pre">affine</span></code>
+is None when the motion was below tolerance and not removed),
+<code class="docutils literal notranslate"><span class="pre">arm_gain</span></code> (Stage 1), <code class="docutils literal notranslate"><span class="pre">stage4</span></code> (per-level <code class="docutils literal notranslate"><span class="pre">iters</span></code> and <code class="docutils literal notranslate"><span class="pre">ssd</span></code>;
+<code class="docutils literal notranslate"><span class="pre">fold_lines</span></code>, the PE lines changed by the projection that ends
+Stage 4), <code class="docutils literal notranslate"><span class="pre">fold_lines</span></code> (the same without Stage 4), <code class="docutils literal notranslate"><span class="pre">field_scale</span></code>,
+<code class="docutils literal notranslate"><span class="pre">field_unscaled</span></code> (when <code class="docutils literal notranslate"><span class="pre">field_scale</span> <span class="pre">!=</span> <span class="pre">1</span></code>), and, when Stage 0
+removed motion, <code class="docutils literal notranslate"><span class="pre">minus_affine</span></code>, <code class="docutils literal notranslate"><span class="pre">field_minus</span></code>,
+<code class="docutils literal notranslate"><span class="pre">fold_minus_pct_raw</span></code> and <code class="docutils literal notranslate"><span class="pre">fold_minus_lines</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor.sucor_bold" title="dipy.align.sucor.sucor_bold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sucor_bold</span></code></a></dt><dd><p>Correct a BOLD series from a spin-echo fieldmap pair.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.apply_field" title="dipy.align.sucor.apply_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_field</span></code></a></dt><dd><p>Apply a SUCOR field to additional EPI data.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.rescale_field" title="dipy.align.sucor.rescale_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rescale_field</span></code></a></dt><dd><p>Rescale a SUCOR field for another EPI readout time.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.field_jacobian" title="dipy.align.sucor.field_jacobian"><code class="xref py py-obj docutils literal notranslate"><span class="pre">field_jacobian</span></code></a></dt><dd><p>Compute the Jacobian map of a displacement field.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.field_compression" title="dipy.align.sucor.field_compression"><code class="xref py py-obj docutils literal notranslate"><span class="pre">field_compression</span></code></a></dt><dd><p>Compute the one-sided maximum PE compression map.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.estimate_uncertainty" title="dipy.align.sucor.estimate_uncertainty"><code class="xref py py-obj docutils literal notranslate"><span class="pre">estimate_uncertainty</span></code></a></dt><dd><p>Compute observability and uncertainty maps.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.minus_to_plus" title="dipy.align.sucor.minus_to_plus"><code class="xref py py-obj docutils literal notranslate"><span class="pre">minus_to_plus</span></code></a></dt><dd><p>Resample the corrected PE- output onto the PE+ grid.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>To correct a BOLD series acquired with one PE polarity from a spin-echo
+fieldmap pair, use <a class="reference internal" href="#dipy.align.sucor.sucor_bold" title="dipy.align.sucor.sucor_bold"><code class="xref py py-func docutils literal notranslate"><span class="pre">sucor_bold()</span></code></a>. To reuse a precomputed field, call
+<a class="reference internal" href="#dipy.align.sucor.apply_field" title="dipy.align.sucor.apply_field"><code class="xref py py-func docutils literal notranslate"><span class="pre">apply_field()</span></code></a> (after <a class="reference internal" href="#dipy.align.sucor.rescale_field" title="dipy.align.sucor.rescale_field"><code class="xref py py-func docutils literal notranslate"><span class="pre">rescale_field()</span></code></a> if readout times differ).</p>
+<p class="rubric">References</p>
+<div class="docutils container" id="id40">
+<aside class="footnote-list brackets">
+<aside class="footnote brackets" id="footcite-andersson2003" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id39">15</a><span class="fn-bracket">]</span></span>
+<p>Jesper L.R. Andersson, Stefan Skare, and John Ashburner. How to correct susceptibility distortions in spin-echo echo-planar images: application to diffusion tensor imaging. <em>NeuroImage</em>, 20(2):870–888, 2003. URL: <a class="reference external" href="https://doi.org/10.1016/S1053-8119(03)00336-7">https://doi.org/10.1016/S1053-8119(03)00336-7</a>, <a class="reference external" href="https://doi.org/10.1016/S1053-8119(03)00336-7">doi:10.1016/S1053-8119(03)00336-7</a>.</p>
+</aside>
+</aside>
+</div>
+</dd></dl>
+
+</section>
+<section id="sucor-bold">
+<h3>sucor_bold<a class="headerlink" href="#sucor-bold" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor.sucor_bold">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor.</span></span><span class="sig-name descname"><span class="pre">sucor_bold</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">bold</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fmap_plus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fmap_minus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">voxel_size</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bold_pe_direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'plus'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b0_ref</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field_scale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">jacobian_modulation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tau</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">align_arms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">harmonize_gain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interpolation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'linear'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'cpu'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_threads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_info</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor.html#sucor_bold"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor.sucor_bold" title="Link to this definition">#</a></dt>
+<dd><p>Susceptibility distortion correction of an fMRI BOLD series.</p>
+<p>Estimates the displacement field from an opposite-PE spin-echo fieldmap
+pair (<code class="docutils literal notranslate"><span class="pre">fmap_plus</span></code>, <code class="docutils literal notranslate"><span class="pre">fmap_minus</span></code>) and applies it directly to <code class="docutils literal notranslate"><span class="pre">bold</span></code>,
+handling readout-time rescaling, PE polarity (including the Stage-0 PE-
+frame field when <code class="docutils literal notranslate"><span class="pre">bold_pe_direction='minus'</span></code>), and gradient-echo
+Jacobian handling in one call.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>bold</strong><span class="classifier">ndarray, shape (X, Y, Z) or (X, Y, Z, T)</span></dt><dd><p>BOLD volume or time series to correct, on the fieldmap voxel grid.</p>
+</dd>
+<dt><strong>fmap_plus, fmap_minus</strong><span class="classifier">ndarray, shape (X, Y, Z) or (X, Y, Z, N)</span></dt><dd><p>Opposite-PE spin-echo fieldmap volumes or series, on the same grid as
+<code class="docutils literal notranslate"><span class="pre">bold</span></code>.</p>
+</dd>
+<dt><strong>voxel_size</strong><span class="classifier">sequence of 3 floats</span></dt><dd><p>Voxel sizes in mm.</p>
+</dd>
+<dt><strong>pe_axis</strong><span class="classifier">int, optional</span></dt><dd><p>Phase-encoding axis of the voxel array (0, 1, or 2).</p>
+</dd>
+<dt><strong>bold_pe_direction</strong><span class="classifier">{‘plus’, ‘minus’}, optional</span></dt><dd><p>PE polarity of <code class="docutils literal notranslate"><span class="pre">bold</span></code> relative to <code class="docutils literal notranslate"><span class="pre">fmap_plus</span></code> and <code class="docutils literal notranslate"><span class="pre">fmap_minus</span></code>.
+<code class="docutils literal notranslate"><span class="pre">bold</span></code> is assumed to be in the head pose of that fieldmap arm.</p>
+</dd>
+<dt><strong>b0_ref</strong><span class="classifier">int or pair of int, optional</span></dt><dd><p>Volume index used when 4-D fieldmaps are passed.</p>
+</dd>
+<dt><strong>field_scale</strong><span class="classifier">float, optional</span></dt><dd><p>Readout-time ratio <code class="docutils literal notranslate"><span class="pre">bold_readout</span> <span class="pre">/</span> <span class="pre">fmap_readout</span></code> used to rescale the
+displacement field before applying it to <code class="docutils literal notranslate"><span class="pre">bold</span></code>.</p>
+</dd>
+<dt><strong>jacobian_modulation</strong><span class="classifier">bool, optional</span></dt><dd><p>If False (default, appropriate for gradient-echo BOLD), omit the
+Jacobian factor. Set True for spin-echo BOLD to conserve signal sum.</p>
+</dd>
+<dt><strong>tau</strong><span class="classifier">float, optional</span></dt><dd><p>Edge knee of the Charbonnier field regularization.</p>
+</dd>
+<dt><strong>refine</strong><span class="classifier">bool, optional</span></dt><dd><p>Refine the regularized field on the image intensities (Stage 4).</p>
+</dd>
+<dt><strong>align_arms</strong><span class="classifier">bool, optional</span></dt><dd><p>Remove rigid motion between <code class="docutils literal notranslate"><span class="pre">fmap_plus</span></code> and <code class="docutils literal notranslate"><span class="pre">fmap_minus</span></code> (Stage 0).</p>
+</dd>
+<dt><strong>harmonize_gain</strong><span class="classifier">bool, optional</span></dt><dd><p>Remove smooth intensity ratio between the fieldmaps (Stage 1).</p>
+</dd>
+<dt><strong>interpolation</strong><span class="classifier">{‘linear’, ‘cubic’}, optional</span></dt><dd><p>Interpolation order along PE.</p>
+</dd>
+<dt><strong>device</strong><span class="classifier">{‘cpu’, ‘webgpu’, ‘auto’}, optional</span></dt><dd><p>Execution device for Stage 4 refinement.</p>
+</dd>
+<dt><strong>num_threads</strong><span class="classifier">int, optional</span></dt><dd><p>CPU threads. If None, all usable CPUs.</p>
+</dd>
+<dt><strong>return_info</strong><span class="classifier">bool, optional</span></dt><dd><p>Also return the diagnostics dictionary (includes <code class="docutils literal notranslate"><span class="pre">field_plus</span></code> in the
+PE+ frame).</p>
+</dd>
+<dt><strong>verbose</strong><span class="classifier">bool, optional</span></dt><dd><p>Log progress of each stage.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>corrected_bold</strong><span class="classifier">ndarray</span></dt><dd><p>Corrected BOLD volume or series, same shape and dtype as <code class="docutils literal notranslate"><span class="pre">bold</span></code>.</p>
+</dd>
+<dt><strong>field</strong><span class="classifier">ndarray, shape (X, Y, Z)</span></dt><dd><p>Displacement field applied to <code class="docutils literal notranslate"><span class="pre">bold</span></code>, in voxels along PE and in the
+frame of <code class="docutils literal notranslate"><span class="pre">bold_pe_direction</span></code>.</p>
+</dd>
+<dt><strong>info</strong><span class="classifier">dict</span></dt><dd><p>Only if <code class="docutils literal notranslate"><span class="pre">return_info</span></code> is True.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sucor</span></code></a></dt><dd><p>Estimate and apply a field to an opposite-PE EPI pair.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.apply_field" title="dipy.align.sucor.apply_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_field</span></code></a></dt><dd><p>Apply a precomputed displacement field to additional data.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.rescale_field" title="dipy.align.sucor.rescale_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rescale_field</span></code></a></dt><dd><p>Rescale a field for a different readout time.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="estimate-volume-eddy-field">
+<h3>estimate_volume_eddy_field<a class="headerlink" href="#estimate-volume-eddy-field" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor_eddy.estimate_volume_eddy_field">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor_eddy.</span></span><span class="sig-name descname"><span class="pre">estimate_volume_eddy_field</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">acq</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pred</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">field_model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'linear'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor_eddy.html#estimate_volume_eddy_field"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor_eddy.estimate_volume_eddy_field" title="Link to this definition">#</a></dt>
+<dd><p>Estimate the eddy field along PE that brings a volume onto its prediction.</p>
+<p>The field is low-order in space and is fitted by registration. Transport
+between the volume and its prediction failed on real data (fields of about
+48 voxels), because the two differ in contrast and noise.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>acq</strong><span class="classifier">ndarray, shape (X, Y, Z)</span></dt><dd><p>Acquired volume.</p>
+</dd>
+<dt><strong>pred</strong><span class="classifier">ndarray, shape (X, Y, Z)</span></dt><dd><p>Prediction of that volume, on the same grid.</p>
+</dd>
+<dt><strong>pe_axis</strong><span class="classifier">int</span></dt><dd><p>Phase-encoding axis of the voxel array.</p>
+</dd>
+<dt><strong>field_model</strong><span class="classifier">{‘linear’, ‘quadratic’}, optional</span></dt><dd><p>Form of the eddy field in space.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>corrected</strong><span class="classifier">ndarray, shape (X, Y, Z)</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">acq</span></code> resampled through the field, in the dtype of <code class="docutils literal notranslate"><span class="pre">acq</span></code>.</p>
+</dd>
+<dt><strong>field</strong><span class="classifier">ndarray</span></dt><dd><p>Displacement along PE in voxels, with the PE axis last.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor_eddy.eddy_correct_series" title="dipy.align.sucor_eddy.eddy_correct_series"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eddy_correct_series</span></code></a></dt><dd><p>Full iterative eddy-current and motion correction.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="eddy-correct-series">
+<h3>eddy_correct_series<a class="headerlink" href="#eddy-correct-series" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor_eddy.eddy_correct_series">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor_eddy.</span></span><span class="sig-name descname"><span class="pre">eddy_correct_series</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvals</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvecs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">susc_field</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">affine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prealign</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_iter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_processes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">correct_motion</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field_model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'linear'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor_eddy.html#eddy_correct_series"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor_eddy.eddy_correct_series" title="Link to this definition">#</a></dt>
+<dd><p>Eddy-current and motion correction of one diffusion series.</p>
+<p>Every volume is predicted from the others, corrected against its
+prediction, and the two steps are repeated <code class="docutils literal notranslate"><span class="pre">n_iter</span></code> times. Each raw
+volume is corrected for its eddy field, rigid motion and susceptibility
+field in one composed interpolation with chain-rule Jacobian modulation.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>series</strong><span class="classifier">ndarray, shape (X, Y, Z, N)</span></dt><dd><p>Raw diffusion series of one PE polarity.</p>
+</dd>
+<dt><strong>bvals</strong><span class="classifier">array-like, shape (N,)</span></dt><dd><p>Diffusion b-values for each volume. Those &lt;= 50 are b0s: they get no
+eddy field, and a lone b0 is not moved.</p>
+</dd>
+<dt><strong>bvecs</strong><span class="classifier">array-like, shape (3, N) or (N, 3)</span></dt><dd><p>Gradient directions in the convention of <code class="docutils literal notranslate"><span class="pre">.bvec</span></code> files: along
+the voxel axes, with the first component negated when the
+determinant of <code class="docutils literal notranslate"><span class="pre">affine</span></code> is positive. The returned directions
+are in the same convention. A 3 by 3 array is read as (3, N).</p>
+</dd>
+<dt><strong>susc_field</strong><span class="classifier">ndarray, shape (X, Y, Z)</span></dt><dd><p>Displacement along PE in voxels that corrects the series, as returned
+by <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor()</span></code></a> for the PE+ series (its negative
+for the PE- series). Zeros correct eddy currents and motion only.
+It is on the grid of the raw series.</p>
+</dd>
+<dt><strong>pe_axis</strong><span class="classifier">int</span></dt><dd><p>Phase-encoding axis of the voxel array.</p>
+</dd>
+<dt><strong>affine</strong><span class="classifier">array, shape (4, 4), optional</span></dt><dd><p>Voxel-to-world affine of the series, used by the rigid registration.
+If None, the identity: voxels of 1 mm along the world axes.</p>
+</dd>
+<dt><strong>prealign</strong><span class="classifier">array, shape (4, 4), optional</span></dt><dd><p>Voxel-space rigid transform from the output grid to the grid of the
+raw series, applied in the same interpolation as the correction: the
+corrected volume at x comes from the raw series at <code class="docutils literal notranslate"><span class="pre">prealign</span> <span class="pre">&#64;</span> <span class="pre">x</span></code>.
+The b-vectors are rotated for it too. None: the two grids are the
+same.</p>
+</dd>
+<dt><strong>n_iter</strong><span class="classifier">int, optional</span></dt><dd><p>Number of prediction and correction rounds, at least 1.</p>
+</dd>
+<dt><strong>num_processes</strong><span class="classifier">int, optional</span></dt><dd><p>Worker processes, one volume each. If None, as many as there are
+usable CPUs.</p>
+</dd>
+<dt><strong>correct_motion</strong><span class="classifier">bool, optional</span></dt><dd><p>Estimate the rigid head motion of every volume. Without it only the
+eddy field is estimated.</p>
+</dd>
+<dt><strong>field_model</strong><span class="classifier">{‘linear’, ‘quadratic’}, optional</span></dt><dd><p>Form of the eddy field in space.</p>
+</dd>
+<dt><strong>start_method</strong><span class="classifier">{‘fork’, ‘spawn’, ‘forkserver’}, optional</span></dt><dd><p>How the worker processes are started. If None, they are forked where
+that is safe, and spawned elsewhere.</p>
+</dd>
+<dt><strong>verbose</strong><span class="classifier">bool, optional</span></dt><dd><p>Show a progress bar that counts the volumes of every round, and log a
+summary of each round.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>corrected</strong><span class="classifier">ndarray, shape (X, Y, Z, N), float32</span></dt><dd><p>Corrected series.</p>
+</dd>
+<dt><strong>bvecs_rot</strong><span class="classifier">ndarray, shape (3, N)</span></dt><dd><p>Gradient directions of the corrected volumes: each one is rotated by
+the inverse of the rotation that the correction found in its volume,
+as <a class="reference internal" href="dipy.core.html#dipy.core.gradients.reorient_bvecs" title="dipy.core.gradients.reorient_bvecs"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.core.gradients.reorient_bvecs()</span></code></a> does.</p>
+</dd>
+<dt><strong>info</strong><span class="classifier">dict</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">iter_updates</span></code> (mean absolute eddy displacement of every round),
+<code class="docutils literal notranslate"><span class="pre">hyper</span></code> (fitted Gaussian-process parameters), <code class="docutils literal notranslate"><span class="pre">timing</span></code>,
+<code class="docutils literal notranslate"><span class="pre">n_workers</span></code> and <code class="docutils literal notranslate"><span class="pre">field_model</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor_eddy.eddy_correct_pair" title="dipy.align.sucor_eddy.eddy_correct_pair"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eddy_correct_pair</span></code></a></dt><dd><p>Correct an opposite-PE pair of diffusion series.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor</span></code></a></dt><dd><p>Estimate the susceptibility displacement field.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="mean-b0-pair">
+<h3>mean_b0_pair<a class="headerlink" href="#mean-b0-pair" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor_eddy.mean_b0_pair">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor_eddy.</span></span><span class="sig-name descname"><span class="pre">mean_b0_pair</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data_plus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_minus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvals_plus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvals_minus</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor_eddy.html#mean_b0_pair"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor_eddy.mean_b0_pair" title="Link to this definition">#</a></dt>
+<dd><p>Mean b0 volume of each series of an opposite-PE pair.</p>
+<p>A volume counts as a b0 when its b-value is within 100 of the smallest
+b-value of either series.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>data_plus, data_minus</strong><span class="classifier">ndarray, shape (X, Y, Z, N)</span></dt><dd><p>The two diffusion series.</p>
+</dd>
+<dt><strong>bvals_plus, bvals_minus</strong><span class="classifier">array-like</span></dt><dd><p>Their b-values.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>b0_plus</strong><span class="classifier">ndarray, shape (X, Y, Z), float64</span></dt><dd><p>Mean b0 volume of the PE+ series.</p>
+</dd>
+<dt><strong>b0_minus</strong><span class="classifier">ndarray, shape (X, Y, Z), float64</span></dt><dd><p>Mean b0 volume of the PE- series.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor_eddy.eddy_correct_pair" title="dipy.align.sucor_eddy.eddy_correct_pair"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eddy_correct_pair</span></code></a></dt><dd><p>Correct an opposite-PE pair of diffusion series.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor</span></code></a></dt><dd><p>Estimate a susceptibility field from a b0 pair.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="eddy-correct-pair">
+<h3>eddy_correct_pair<a class="headerlink" href="#eddy-correct-pair" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor_eddy.eddy_correct_pair">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor_eddy.</span></span><span class="sig-name descname"><span class="pre">eddy_correct_pair</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data_plus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_minus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvals_plus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvecs_plus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvals_minus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvecs_minus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">affine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">voxel_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">minus_affine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_iter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_processes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor_eddy.html#eddy_correct_pair"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor_eddy.eddy_correct_pair" title="Link to this definition">#</a></dt>
+<dd><p>Eddy-current, motion and susceptibility correction of an opposite-PE pair.</p>
+<p>Runs <a class="reference internal" href="#dipy.align.sucor_eddy.eddy_correct_series" title="dipy.align.sucor_eddy.eddy_correct_series"><code class="xref py py-func docutils literal notranslate"><span class="pre">eddy_correct_series()</span></code></a> on each series. The PE- series is
+corrected with the field in its own frame, along the PE axis it was
+acquired with, and the motion between the two acquisitions
+(<code class="docutils literal notranslate"><span class="pre">minus_affine</span></code>) is part of the same interpolation, so both corrected
+series are on the PE+ grid.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>data_plus, data_minus</strong><span class="classifier">ndarray, shape (X, Y, Z, N)</span></dt><dd><p>The two raw diffusion series, on the same grid. They may have
+different numbers of volumes.</p>
+</dd>
+<dt><strong>bvals_plus</strong><span class="classifier">array-like, shape (N_plus,)</span></dt><dd><p>Diffusion b-values of <code class="docutils literal notranslate"><span class="pre">data_plus</span></code>.</p>
+</dd>
+<dt><strong>bvecs_plus</strong><span class="classifier">array-like, shape (3, N_plus) or (N_plus, 3)</span></dt><dd><p>Gradient directions of <code class="docutils literal notranslate"><span class="pre">data_plus</span></code>, in the convention of <code class="docutils literal notranslate"><span class="pre">.bvec</span></code>
+files (see <a class="reference internal" href="#dipy.align.sucor_eddy.eddy_correct_series" title="dipy.align.sucor_eddy.eddy_correct_series"><code class="xref py py-func docutils literal notranslate"><span class="pre">eddy_correct_series()</span></code></a>).</p>
+</dd>
+<dt><strong>bvals_minus</strong><span class="classifier">array-like, shape (N_minus,)</span></dt><dd><p>Diffusion b-values of <code class="docutils literal notranslate"><span class="pre">data_minus</span></code>.</p>
+</dd>
+<dt><strong>bvecs_minus</strong><span class="classifier">array-like, shape (3, N_minus) or (N_minus, 3)</span></dt><dd><p>Gradient directions of <code class="docutils literal notranslate"><span class="pre">data_minus</span></code>, in the convention of <code class="docutils literal notranslate"><span class="pre">.bvec</span></code>
+files.</p>
+</dd>
+<dt><strong>field</strong><span class="classifier">ndarray, shape (X, Y, Z)</span></dt><dd><p>Susceptibility field on the PE+ grid, from
+<a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor()</span></code></a>. The PE- series gets its negative.</p>
+</dd>
+<dt><strong>pe_axis</strong><span class="classifier">int</span></dt><dd><p>Phase-encoding axis of the voxel array.</p>
+</dd>
+<dt><strong>affine</strong><span class="classifier">array, shape (4, 4), optional</span></dt><dd><p>Voxel-to-world affine of the PE+ series. If None, voxels of
+<code class="docutils literal notranslate"><span class="pre">voxel_size</span></code> along the world axes.</p>
+</dd>
+<dt><strong>voxel_size</strong><span class="classifier">sequence of 3 floats, optional</span></dt><dd><p>Voxel sizes in mm that <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor()</span></code></a> was called
+with. If None, those of <code class="docutils literal notranslate"><span class="pre">affine</span></code>, or 1 mm when that is None too.</p>
+</dd>
+<dt><strong>minus_affine</strong><span class="classifier">array, shape (4, 4), optional</span></dt><dd><p>Rigid motion between the two acquisitions: <code class="docutils literal notranslate"><span class="pre">info[&quot;minus_affine&quot;]</span></code>
+of the <a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor()</span></code></a> call. None if there is none.</p>
+</dd>
+<dt><strong>n_iter</strong><span class="classifier">int, optional</span></dt><dd><p>Number of prediction and correction rounds.</p>
+</dd>
+<dt><strong>num_processes</strong><span class="classifier">int, optional</span></dt><dd><p>Worker processes, one volume each. If None, as many as there are
+usable CPUs.</p>
+</dd>
+<dt><strong>verbose</strong><span class="classifier">bool, optional</span></dt><dd><p>Show a progress bar that counts the volumes of every round, and log a
+summary of each round.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>corrected_plus, corrected_minus</strong><span class="classifier">ndarray, float32</span></dt><dd><p>The two corrected series, both on the PE+ grid.</p>
+</dd>
+<dt><strong>bvecs_plus_rot, bvecs_minus_rot</strong><span class="classifier">ndarray, shape (3, N)</span></dt><dd><p>Their gradient directions, rotated for the motion of each volume
+and, for the PE- series, for the motion between the acquisitions.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor_eddy.eddy_correct_series" title="dipy.align.sucor_eddy.eddy_correct_series"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eddy_correct_series</span></code></a></dt><dd><p>Correct a single diffusion series given a field.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor_eddy.mean_b0_pair" title="dipy.align.sucor_eddy.mean_b0_pair"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mean_b0_pair</span></code></a></dt><dd><p>Compute mean b0 volumes for an opposite-PE pair.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor</span></code></a></dt><dd><p>Estimate the susceptibility displacement field.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="unavailable-reason">
+<h3>unavailable_reason<a class="headerlink" href="#unavailable-reason" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor_webgpu.unavailable_reason">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor_webgpu.</span></span><span class="sig-name descname"><span class="pre">unavailable_reason</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor_webgpu.html#unavailable_reason"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor_webgpu.unavailable_reason" title="Link to this definition">#</a></dt>
+<dd><p>Return why SUCOR cannot run on WebGPU here, or None if available.</p>
+<p>Attempts to initialize a hardware WebGPU adapter and compile SUCOR’s
+compute shaders, returning a human-readable error message on failure.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>str or None</dt><dd><p>None when a hardware WebGPU adapter was found and the kernels
+compiled; otherwise the reason WebGPU cannot be used.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor_webgpu.run_level" title="dipy.align.sucor_webgpu.run_level"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_level</span></code></a></dt><dd><p>Execute one Stage-4 fluid-refinement level on WebGPU.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="run-level">
+<h3>run_level<a class="headerlink" href="#run-level" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.align.sucor_webgpu.run_level">
+<span class="sig-prename descclassname"><span class="pre">dipy.align.sucor_webgpu.</span></span><span class="sig-name descname"><span class="pre">run_level</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cdf_a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cdf_b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">u</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sigmas</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">denoise_axes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">delta</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_step</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_steps</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">momentum</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">patience</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">denoise_every</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">denoise_iters</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">denoise_dt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/align/sucor_webgpu.html#run_level"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.align.sucor_webgpu.run_level" title="Link to this definition">#</a></dt>
+<dd><p>Run fluid-regularized descent for one Stage-4 level on the GPU.</p>
+<p>Executes the CDF-SSD residual, field gradient, Gaussian step smoothing,
+heavy-ball momentum update, and periodic Perona-Malik denoising passes in
+float32 on WebGPU until early stopping or <code class="docutils literal notranslate"><span class="pre">max_steps</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>cdf_a, cdf_b</strong><span class="classifier">ndarray, shape (N, n + 1), float32</span></dt><dd><p>CDFs of the PE+ and PE- lines of the level.</p>
+</dd>
+<dt><strong>u</strong><span class="classifier">ndarray, shape (s0, s1, n), float32</span></dt><dd><p>Starting field, PE last, with <code class="docutils literal notranslate"><span class="pre">s0</span> <span class="pre">*</span> <span class="pre">s1</span> <span class="pre">=</span> <span class="pre">N</span></code>.</p>
+</dd>
+<dt><strong>sigmas</strong><span class="classifier">sequence of 3 floats</span></dt><dd><p>Gaussian smoothing of the step along each axis of <code class="docutils literal notranslate"><span class="pre">u</span></code>, in voxels.</p>
+</dd>
+<dt><strong>order</strong><span class="classifier">sequence of int</span></dt><dd><p>Axes of <code class="docutils literal notranslate"><span class="pre">u</span></code> in the order they are smoothed.</p>
+</dd>
+<dt><strong>denoise_axes</strong><span class="classifier">sequence of int</span></dt><dd><p>Axes of <code class="docutils literal notranslate"><span class="pre">u</span></code> the denoise diffuses along.</p>
+</dd>
+<dt><strong>delta</strong><span class="classifier">float</span></dt><dd><p>Edge scale of the denoise.</p>
+</dd>
+<dt><strong>max_step</strong><span class="classifier">float</span></dt><dd><p>Largest change of the field in a step, in voxels.</p>
+</dd>
+<dt><strong>max_steps</strong><span class="classifier">int</span></dt><dd><p>Most steps the level runs.</p>
+</dd>
+<dt><strong>momentum</strong><span class="classifier">float</span></dt><dd><p>Heavy-ball momentum.</p>
+</dd>
+<dt><strong>patience</strong><span class="classifier">int</span></dt><dd><p>The level ends after this many steps without a relative improvement
+of the sum of squared differences of <code class="docutils literal notranslate"><span class="pre">tol</span></code>.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float</span></dt><dd><p>That relative improvement.</p>
+</dd>
+<dt><strong>denoise_every</strong><span class="classifier">int</span></dt><dd><p>Steps between two denoises.</p>
+</dd>
+<dt><strong>denoise_iters</strong><span class="classifier">int</span></dt><dd><p>Diffusion steps of a denoise.</p>
+</dd>
+<dt><strong>denoise_dt</strong><span class="classifier">float, optional</span></dt><dd><p>Time step of the diffusion.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>u</strong><span class="classifier">ndarray, shape (s0, s1, n), float32</span></dt><dd><p>The level’s field.</p>
+</dd>
+<dt><strong>ssd0, ssd</strong><span class="classifier">float</span></dt><dd><p>Mean squared difference at the start and at the last step.</p>
+</dd>
+<dt><strong>nit</strong><span class="classifier">int</span></dt><dd><p>Steps run.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.align.sucor_webgpu.unavailable_reason" title="dipy.align.sucor_webgpu.unavailable_reason"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unavailable_reason</span></code></a></dt><dd><p>Check whether WebGPU is available for SUCOR.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
 </section>
 </section>
 
@@ -5973,6 +6954,9 @@ length of the bundle</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.align.scalespace">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">align.scalespace</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.align.streamlinear">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">align.streamlinear</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.align.streamwarp">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">align.streamwarp</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.align.sucor">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">align.sucor</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.align.sucor_eddy">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">align.sucor_eddy</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.align.sucor_webgpu">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">align.sucor_webgpu</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-dipy.align.utils">Module: <code class="xref py py-mod docutils literal notranslate"><span class="pre">align.utils</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#syn-registration">syn_registration</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.syn_registration"><code class="docutils literal notranslate"><span class="pre">syn_registration()</span></code></a></li>
@@ -6411,6 +7395,62 @@ length of the bundle</p>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#bundlewarp-shape-analysis">bundlewarp_shape_analysis</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.streamwarp.bundlewarp_shape_analysis"><code class="docutils literal notranslate"><span class="pre">bundlewarp_shape_analysis()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#minus-to-plus">minus_to_plus</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor.minus_to_plus"><code class="docutils literal notranslate"><span class="pre">minus_to_plus()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#apply-field">apply_field</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor.apply_field"><code class="docutils literal notranslate"><span class="pre">apply_field()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#rescale-field">rescale_field</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor.rescale_field"><code class="docutils literal notranslate"><span class="pre">rescale_field()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#field-jacobian">field_jacobian</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor.field_jacobian"><code class="docutils literal notranslate"><span class="pre">field_jacobian()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#field-compression">field_compression</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor.field_compression"><code class="docutils literal notranslate"><span class="pre">field_compression()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#estimate-uncertainty">estimate_uncertainty</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor.estimate_uncertainty"><code class="docutils literal notranslate"><span class="pre">estimate_uncertainty()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sucor">sucor</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor.sucor"><code class="docutils literal notranslate"><span class="pre">sucor()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sucor-bold">sucor_bold</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor.sucor_bold"><code class="docutils literal notranslate"><span class="pre">sucor_bold()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#estimate-volume-eddy-field">estimate_volume_eddy_field</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor_eddy.estimate_volume_eddy_field"><code class="docutils literal notranslate"><span class="pre">estimate_volume_eddy_field()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eddy-correct-series">eddy_correct_series</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor_eddy.eddy_correct_series"><code class="docutils literal notranslate"><span class="pre">eddy_correct_series()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#mean-b0-pair">mean_b0_pair</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor_eddy.mean_b0_pair"><code class="docutils literal notranslate"><span class="pre">mean_b0_pair()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eddy-correct-pair">eddy_correct_pair</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor_eddy.eddy_correct_pair"><code class="docutils literal notranslate"><span class="pre">eddy_correct_pair()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#unavailable-reason">unavailable_reason</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor_webgpu.unavailable_reason"><code class="docutils literal notranslate"><span class="pre">unavailable_reason()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#run-level">run_level</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.align.sucor_webgpu.run_level"><code class="docutils literal notranslate"><span class="pre">run_level()</span></code></a></li>
 </ul>
 </li>
 </ul>

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.align.disco &#8212; dipy 1.13.0.dev0+git20261217.a99cdea documentation</title>
+    <title>dipy.align.disco &#8212; dipy 1.13.0.dev0+git20261217.e602708 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=c287c42a"></script>
+    <script src="../../../_static/documentation_options.js?v=49347456"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -906,6 +906,7 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">CCMetric</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.reslice</span><span class="w"> </span><span class="kn">import</span> <span class="n">reslice</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_fnames</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.bids</span><span class="w"> </span><span class="kn">import</span> <span class="n">phase_encoding_axis</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_nifti</span><span class="p">,</span> <span class="n">save_nifti</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.deepn4</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeepN4</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.mindgrab</span><span class="w"> </span><span class="kn">import</span> <span class="n">MindGrab</span>
@@ -1025,12 +1026,16 @@ document.write(`
 <span class="sd">    ValueError</span>
 <span class="sd">        If `pe_axis` is not a valid axis.</span>
 <span class="sd">    """</span>
+    <span class="n">error</span> <span class="o">=</span> <span class="s2">"pe_axis must be 0, 1, 2 or 'i', 'j', 'k' (or 'i-', ...)."</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pe_axis</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-        <span class="n">pe_axis</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"i"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"j"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"k"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"z"</span><span class="p">:</span> <span class="mi">2</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
-            <span class="n">pe_axis</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">removesuffix</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span>
-        <span class="p">)</span>
+        <span class="c1"># 'x', 'y', 'z' are read as 'i', 'j', 'k'</span>
+        <span class="n">bids</span> <span class="o">=</span> <span class="n">pe_axis</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">translate</span><span class="p">(</span><span class="nb">str</span><span class="o">.</span><span class="n">maketrans</span><span class="p">(</span><span class="s2">"xyz"</span><span class="p">,</span> <span class="s2">"ijk"</span><span class="p">))</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">pe_axis</span> <span class="o">=</span> <span class="n">phase_encoding_axis</span><span class="p">(</span><span class="n">direction</span><span class="o">=</span><span class="n">bids</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">error</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pe_axis</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="n">pe_axis</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"pe_axis must be 0, 1, 2 or 'i', 'j', 'k' (or 'i-', ...)."</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
     <span class="n">direction</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">dwi_affine</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)[:</span><span class="mi">3</span><span class="p">,</span> <span class="n">pe_axis</span><span class="p">]</span>
     <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">pe_axis</span><span class="p">),</span> <span class="n">direction</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">direction</span><span class="p">)</span>
 

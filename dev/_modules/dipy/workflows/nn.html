@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.nn &#8212; dipy 1.13.0.dev0+git20261217.a99cdea documentation</title>
+    <title>dipy.workflows.nn &#8212; dipy 1.13.0.dev0+git20261217.e602708 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=c287c42a"></script>
+    <script src="../../../_static/documentation_options.js?v=49347456"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -891,12 +891,14 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.disco</span><span class="w"> </span><span class="kn">import</span> <span class="n">synb0_syn</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.core.gradients</span><span class="w"> </span><span class="kn">import</span> <span class="n">gradient_table</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.denoise.bias_correction</span><span class="w"> </span><span class="kn">import</span> <span class="n">bias_field_correction</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.bids</span><span class="w"> </span><span class="kn">import</span> <span class="n">phase_encoding_axis</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.gradients</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_bvals_bvecs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_nifti</span><span class="p">,</span> <span class="n">load_nifti_data</span><span class="p">,</span> <span class="n">save_nifti</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.deepn4</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeepN4</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.nn.evac</span><span class="w"> </span><span class="kn">import</span> <span class="n">EVACPlus</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.deprecator</span><span class="w"> </span><span class="kn">import</span> <span class="n">deprecated_params</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">handle_b0_idx</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.workflow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Workflow</span>
 
 
@@ -1234,6 +1236,8 @@ document.write(`
         <span class="n">out_dir</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
         <span class="n">out_corrected</span><span class="o">=</span><span class="s2">"corrected.nii.gz"</span><span class="p">,</span>
         <span class="n">out_field</span><span class="o">=</span><span class="s2">"field.nii.gz"</span><span class="p">,</span>
+        <span class="n">pe_direction</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">bvalues_files</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Synb0-SyN distortion correction for diffusion MRI data.</span>
 
@@ -1283,11 +1287,22 @@ document.write(`
 <span class="sd">            Name for the saved distortion-corrected DWI image.</span>
 <span class="sd">        out_field : string, optional</span>
 <span class="sd">            Name for the saved estimated deformation field.</span>
+<span class="sd">        pe_direction : string, optional</span>
+<span class="sd">            Phase-encoding direction as BIDS writes it in</span>
+<span class="sd">            ``PhaseEncodingDirection``: 'i', 'j' or 'k', with or without a</span>
+<span class="sd">            trailing '-'. If given, it sets the phase-encoding axis in place</span>
+<span class="sd">            of ``pe_axis``.</span>
+<span class="sd">        bvalues_files : string or Path, optional</span>
+<span class="sd">            b-values file of the DWI. If given and volume ``b0_index`` is not</span>
+<span class="sd">            a b0, the first b0 is used.</span>
 
 <span class="sd">        References</span>
 <span class="sd">        ----------</span>
 <span class="sd">        .. footbibliography::</span>
 <span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">pe_direction</span><span class="p">:</span>
+            <span class="n">pe_axis</span> <span class="o">=</span> <span class="n">phase_encoding_axis</span><span class="p">(</span><span class="n">direction</span><span class="o">=</span><span class="n">pe_direction</span><span class="p">)</span>
+        <span class="n">b0_index</span> <span class="o">=</span> <span class="n">handle_b0_idx</span><span class="p">(</span><span class="n">b0_index</span><span class="p">,</span> <span class="n">bvalues_files</span><span class="p">)</span>
         <span class="n">io_it</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_io_iterator</span><span class="p">()</span>
 
         <span class="k">for</span> <span class="n">dwi_path</span><span class="p">,</span> <span class="n">t1_path</span><span class="p">,</span> <span class="n">ocorrected</span><span class="p">,</span> <span class="n">ofield</span> <span class="ow">in</span> <span class="n">io_it</span><span class="p">:</span>

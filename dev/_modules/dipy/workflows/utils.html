@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.utils &#8212; dipy 1.13.0.dev0+git20261217.a99cdea documentation</title>
+    <title>dipy.workflows.utils &#8212; dipy 1.13.0.dev0+git20261217.e602708 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=c287c42a"></script>
+    <script src="../../../_static/documentation_options.js?v=49347456"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -885,8 +885,15 @@ document.write(`
   <h1>Source code for dipy.workflows.utils</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""Module for utility functions."""</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">nibabel</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.core.gradients</span><span class="w"> </span><span class="kn">import</span> <span class="n">mask_non_weighted_bvals</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.bids</span><span class="w"> </span><span class="kn">import</span> <span class="n">phase_encoding_axis</span><span class="p">,</span> <span class="n">read_sidecar</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.gradients</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_bvals_bvecs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_nifti_data</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.convert</span><span class="w"> </span><span class="kn">import</span> <span class="n">expand_range</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
@@ -918,6 +925,56 @@ document.write(`
 
 
 
+<div class="viewcode-block" id="handle_b0_idx">
+<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.utils.handle_b0_idx">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">handle_b0_idx</span><span class="p">(</span><span class="n">b0_idx</span><span class="p">,</span> <span class="n">bvals_file</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">b0_threshold</span><span class="o">=</span><span class="mi">50</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Validate that a volume index is a b0, falling back to the first b0.</span>
+
+<span class="sd">    When ``bvals_file`` is provided and ``b0_idx`` does not point to a</span>
+<span class="sd">    non-diffusion-weighted volume, logs a warning and returns the index of</span>
+<span class="sd">    the first b0 volume instead.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    b0_idx : int</span>
+<span class="sd">        Index of the volume to use as the b0.</span>
+<span class="sd">    bvals_file : str, Path or None</span>
+<span class="sd">        Path to the b-values file of the series. If None, ``b0_idx`` is not</span>
+<span class="sd">        checked.</span>
+<span class="sd">    b0_threshold : float, optional</span>
+<span class="sd">        A volume is a b0 when its b-value is at most this.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    int</span>
+<span class="sd">        ``b0_idx`` if that volume is a b0 or the series has none, else the</span>
+<span class="sd">        index of the first b0.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    handle_vol_idx : Parse a string or sequence of volume indices.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">bvals_file</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">b0_idx</span>
+    <span class="n">bvals</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">read_bvals_bvecs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">bvals_file</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">is_b0</span> <span class="o">=</span> <span class="n">mask_non_weighted_bvals</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">bvals</span><span class="p">),</span> <span class="n">b0_threshold</span><span class="p">)</span>
+    <span class="k">if</span> <span class="o">-</span><span class="n">is_b0</span><span class="o">.</span><span class="n">size</span> <span class="o">&lt;=</span> <span class="n">b0_idx</span> <span class="o">&lt;</span> <span class="n">is_b0</span><span class="o">.</span><span class="n">size</span> <span class="ow">and</span> <span class="n">is_b0</span><span class="p">[</span><span class="n">b0_idx</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="n">b0_idx</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">is_b0</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">bvals_file</span><span class="si">}</span><span class="s2"> has no b-value of </span><span class="si">{</span><span class="n">b0_threshold</span><span class="si">}</span><span class="s2"> or less: volume "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">b0_idx</span><span class="si">}</span><span class="s2"> is used as the b0."</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">b0_idx</span>
+    <span class="n">first</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">is_b0</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Volume </span><span class="si">{</span><span class="n">b0_idx</span><span class="si">}</span><span class="s2"> is not a b0 according to </span><span class="si">{</span><span class="n">bvals_file</span><span class="si">}</span><span class="s2">: volume </span><span class="si">{</span><span class="n">first</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="s2">"the first b0, is used."</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">first</span></div>
+
+
+
 <div class="viewcode-block" id="load_mask">
 <a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.utils.load_mask">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">load_mask</span><span class="p">(</span><span class="n">mask_files</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">idx</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
@@ -946,6 +1003,154 @@ document.write(`
         <span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">mask</span></div>
+
+
+
+<div class="viewcode-block" id="sidecar_metadata">
+<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.utils.sidecar_metadata">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">sidecar_metadata</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">nifti_path</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Read JSON sidecar metadata for a NIfTI image in its parent folder.</span>
+
+<span class="sd">    Uses ``Path.absolute()`` rather than ``Path.resolve()`` so symlinked</span>
+<span class="sd">    (DataLad/git-annex) images still locate sidecars next to the link.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    nifti_path : str or Path</span>
+<span class="sd">        Path to the NIfTI image.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        Merged JSON sidecar metadata, empty if no applicable sidecar exists.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    sidecar_pe_axis : Read the phase-encoding axis from a JSON sidecar.</span>
+<span class="sd">    resolve_phase_encoding_axis : Resolve the phase-encoding axis for a pair.</span>
+<span class="sd">    """</span>
+    <span class="c1"># absolute, not resolve: annexed images are symlinks away from their JSON</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">nifti_path</span><span class="p">)</span><span class="o">.</span><span class="n">absolute</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">read_sidecar</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span></div>
+
+
+
+<div class="viewcode-block" id="sidecar_pe_axis">
+<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.utils.sidecar_pe_axis">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">sidecar_pe_axis</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">nifti_path</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Read the phase-encoding axis from the BIDS JSON sidecar of a NIfTI file.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    nifti_path : str or Path</span>
+<span class="sd">        Path to the NIfTI image.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    int or None</span>
+<span class="sd">        Voxel axis index (0, 1, or 2), or None if no sidecar gives one.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    sidecar_metadata : Read JSON sidecar metadata for a NIfTI image.</span>
+<span class="sd">    resolve_phase_encoding_axis : Resolve the phase-encoding axis for a pair.</span>
+<span class="sd">    """</span>
+    <span class="n">metadata</span> <span class="o">=</span> <span class="n">sidecar_metadata</span><span class="p">(</span><span class="n">nifti_path</span><span class="o">=</span><span class="n">nifti_path</span><span class="p">)</span>
+    <span class="c1"># dcm2niix writes PhaseEncodingAxis when it cannot tell the polarity</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"PhaseEncodingDirection"</span><span class="p">,</span> <span class="s2">"PhaseEncodingAxis"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">phase_encoding_axis</span><span class="p">(</span><span class="n">direction</span><span class="o">=</span><span class="n">metadata</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
+    <span class="k">return</span> <span class="kc">None</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_header_pe_axis</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">nifti_path</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Read the phase-encoding axis from the NIfTI header ``dim_info`` field.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    nifti_path : str or Path</span>
+<span class="sd">        Path to the NIfTI image.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    int or None</span>
+<span class="sd">        Phase-encoding dimension index (0, 1, or 2), or None if unset.</span>
+<span class="sd">    """</span>
+    <span class="n">get_dim_info</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">nib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">nifti_path</span><span class="p">)</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="s2">"get_dim_info"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">get_dim_info</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">get_dim_info</span><span class="p">()[</span><span class="mi">1</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="resolve_phase_encoding_axis">
+<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.utils.resolve_phase_encoding_axis">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">resolve_phase_encoding_axis</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">pe_axis</span><span class="p">,</span> <span class="n">pe_direction</span><span class="p">,</span> <span class="n">nifti_paths</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Resolve the phase-encoding axis of an opposite-PE pair and its source.</span>
+
+<span class="sd">    Checks in order: ``pe_direction``, ``pe_axis``, the JSON sidecars of the</span>
+<span class="sd">    images, and their NIfTI headers. Sidecars that give both images the same</span>
+<span class="sd">    ``PhaseEncodingDirection`` are refused.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    pe_axis : int or None</span>
+<span class="sd">        Axis given by the user.</span>
+<span class="sd">    pe_direction : str or None</span>
+<span class="sd">        BIDS ``PhaseEncodingDirection`` given by the user.</span>
+<span class="sd">    nifti_paths : sequence of str or Path</span>
+<span class="sd">        The images of one opposite-PE pair.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    axis : int</span>
+<span class="sd">        0, 1 or 2.</span>
+<span class="sd">    source : str</span>
+<span class="sd">        Description of where the axis was read from, for logging.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If the axis is not given and cannot be read, if the images</span>
+<span class="sd">        disagree about it, or if their sidecars give the same polarity.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    sidecar_metadata : Read JSON sidecar metadata for a NIfTI image.</span>
+<span class="sd">    sidecar_pe_axis : Read the phase-encoding axis from a JSON sidecar.</span>
+<span class="sd">    """</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="s2">" and "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">nifti_paths</span><span class="p">)</span>
+    <span class="n">plus_dir</span><span class="p">,</span> <span class="n">minus_dir</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">sidecar_metadata</span><span class="p">(</span><span class="n">nifti_path</span><span class="o">=</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PhaseEncodingDirection"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">nifti_paths</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">plus_dir</span> <span class="ow">and</span> <span class="n">plus_dir</span> <span class="o">==</span> <span class="n">minus_dir</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"The sidecars of </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2"> give the same phase-encoding direction "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">plus_dir</span><span class="si">!r}</span><span class="s2">; SUCOR needs opposite polarities."</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">pe_direction</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">phase_encoding_axis</span><span class="p">(</span><span class="n">direction</span><span class="o">=</span><span class="n">pe_direction</span><span class="p">),</span> <span class="s2">"pe_direction"</span>
+    <span class="k">if</span> <span class="n">pe_axis</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">pe_axis</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pe_axis must be 0, 1 or 2, not </span><span class="si">{</span><span class="n">pe_axis</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">pe_axis</span><span class="p">),</span> <span class="s2">"pe_axis"</span>
+    <span class="k">for</span> <span class="n">source</span><span class="p">,</span> <span class="n">read</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="s2">"JSON sidecar"</span><span class="p">,</span> <span class="n">sidecar_pe_axis</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"NIfTI header"</span><span class="p">,</span> <span class="n">_header_pe_axis</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">[(</span><span class="n">p</span><span class="p">,</span> <span class="n">read</span><span class="p">(</span><span class="n">nifti_path</span><span class="o">=</span><span class="n">p</span><span class="p">))</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">nifti_paths</span><span class="p">]</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">[(</span><span class="n">p</span><span class="p">,</span> <span class="n">axis</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">axis</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">axis</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">({</span><span class="n">axis</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">axis</span> <span class="ow">in</span> <span class="n">found</span><span class="p">})</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"The </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">s of </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2"> give different phase-encoding axes "</span>
+                <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">axis</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">axis</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">found</span><span class="p">)</span><span class="si">}</span><span class="s2">); an opposite-PE "</span>
+                <span class="s2">"pair shares its axis. Give pe_axis or pe_direction."</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]),</span> <span class="sa">f</span><span class="s2">"the </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"The phase-encoding axis is in neither the JSON sidecars nor the NIfTI "</span>
+        <span class="sa">f</span><span class="s2">"headers of </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">. Give pe_axis or pe_direction."</span>
+    <span class="p">)</span></div>
 
 </pre></div>
 

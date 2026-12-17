@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.align &#8212; dipy 1.13.0.dev0+git20261217.a99cdea documentation</title>
+    <title>dipy.workflows.align &#8212; dipy 1.13.0.dev0+git20261217.e602708 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=c287c42a"></script>
+    <script src="../../../_static/documentation_options.js?v=49347456"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -884,6 +884,7 @@ document.write(`
                   
   <h1>Source code for dipy.workflows.align</h1><div class="highlight"><pre>
 <span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">warnings</span><span class="w"> </span><span class="kn">import</span> <span class="n">warn</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">nibabel</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nib</span>
@@ -896,20 +897,36 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.reslice</span><span class="w"> </span><span class="kn">import</span> <span class="n">isotropic_voxel_size</span><span class="p">,</span> <span class="n">reslice</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.streamlinear</span><span class="w"> </span><span class="kn">import</span> <span class="n">slr_with_qbx</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.streamwarp</span><span class="w"> </span><span class="kn">import</span> <span class="n">bundlewarp</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.sucor</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">estimate_uncertainty</span><span class="p">,</span>
+    <span class="n">field_compression</span><span class="p">,</span>
+    <span class="n">field_jacobian</span><span class="p">,</span>
+    <span class="n">sucor</span><span class="p">,</span>
+    <span class="n">sucor_bold</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.sucor_eddy</span><span class="w"> </span><span class="kn">import</span> <span class="n">eddy_correct_pair</span><span class="p">,</span> <span class="n">mean_b0_pair</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.core.gradients</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">gradient_table</span><span class="p">,</span>
     <span class="n">mask_non_weighted_bvals</span><span class="p">,</span>
     <span class="n">reorient_bvecs</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.bids</span><span class="w"> </span><span class="kn">import</span> <span class="n">phase_encoding_axis</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.gradients</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_bvals_bvecs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_nifti</span><span class="p">,</span> <span class="n">save_nifti</span><span class="p">,</span> <span class="n">save_qa_metric</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.stateful_tractogram</span><span class="w"> </span><span class="kn">import</span> <span class="n">StatefulTractogram</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.streamline</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_tractogram</span><span class="p">,</span> <span class="n">save_tractogram</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">split_filename_extension</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.tracking.streamline</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_number_of_points</span><span class="p">,</span> <span class="n">transform_streamlines</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.deprecator</span><span class="w"> </span><span class="kn">import</span> <span class="n">deprecated_params</span><span class="p">,</span> <span class="n">warning_for_keywords</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">handle_vol_idx</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">handle_b0_idx</span><span class="p">,</span>
+    <span class="n">handle_vol_idx</span><span class="p">,</span>
+    <span class="n">resolve_phase_encoding_axis</span><span class="p">,</span>
+    <span class="n">sidecar_metadata</span><span class="p">,</span>
+    <span class="n">sidecar_pe_axis</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.workflow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Workflow</span>
 
 <span class="n">pd</span><span class="p">,</span> <span class="n">have_pd</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optional_package</span><span class="p">(</span><span class="s2">"pandas"</span><span class="p">)</span>
@@ -2165,6 +2182,878 @@ document.write(`
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Saving output file </span><span class="si">{</span><span class="n">out_matched_pairs</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">np</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">out_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">out_matched_pairs</span><span class="p">,</span> <span class="n">mp</span><span class="p">)</span></div>
 </div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_resolve_gradient_file</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">nifti_path</span><span class="p">,</span> <span class="n">explicit_path</span><span class="p">,</span> <span class="n">extensions</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return an explicit gradient file or a sibling next to ``nifti_path``.</span>
+
+<span class="sd">    Uses ``Path.absolute()`` rather than ``Path.resolve()`` so symlinked</span>
+<span class="sd">    (DataLad/git-annex) images still locate sibling gradient files.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    nifti_path : str or Path</span>
+<span class="sd">        Path to the NIfTI image.</span>
+<span class="sd">    explicit_path : str, Path or None</span>
+<span class="sd">        User-provided gradient file path; returned as-is when truthy.</span>
+<span class="sd">    extensions : sequence of str</span>
+<span class="sd">        Candidate file extensions to probe next to ``nifti_path`` (e.g.</span>
+<span class="sd">        ``('.bval', '.bvals')``).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str or None</span>
+<span class="sd">        Resolved file path, or None if not found.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">explicit_path</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">explicit_path</span><span class="p">)</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">nifti_path</span><span class="p">)</span><span class="o">.</span><span class="n">absolute</span><span class="p">()</span>
+    <span class="n">stem</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">split_filename_extension</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">ext</span> <span class="ow">in</span> <span class="n">extensions</span><span class="p">:</span>
+        <span class="n">candidate</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stem</span><span class="si">}{</span><span class="n">ext</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">candidate</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_readout_time</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">nifti_path</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Read TotalReadoutTime (s) from the BIDS JSON sidecar of a NIfTI file.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    nifti_path : str or Path</span>
+<span class="sd">        Path to the NIfTI image.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    float or None</span>
+<span class="sd">        Total readout time in seconds, or None if no sidecar or numeric value</span>
+<span class="sd">        is present.</span>
+<span class="sd">    """</span>
+    <span class="n">metadata</span> <span class="o">=</span> <span class="n">sidecar_metadata</span><span class="p">(</span><span class="n">nifti_path</span><span class="o">=</span><span class="n">nifti_path</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">metadata</span><span class="p">[</span><span class="s2">"TotalReadoutTime"</span><span class="p">])</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_bold_polarity</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">bold_file</span><span class="p">,</span> <span class="n">pair</span><span class="p">,</span> <span class="n">pe_axis</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Infer BOLD phase-encoding polarity relative to the fieldmap pair.</span>
+
+<span class="sd">    Returns ``'minus'`` if the sidecars place ``bold_file`` at the polarity</span>
+<span class="sd">    of the second image of ``pair`` or opposite the first; otherwise returns</span>
+<span class="sd">    ``'plus'``. Only sidecar directions along ``pe_axis`` are considered.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    bold_file : str or Path</span>
+<span class="sd">        Path to the BOLD NIfTI file.</span>
+<span class="sd">    pair : tuple of (str or Path, str or Path)</span>
+<span class="sd">        Paths to the PE+ and PE- fieldmap images.</span>
+<span class="sd">    pe_axis : int</span>
+<span class="sd">        Phase-encoding voxel axis index (0, 1, or 2).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        ``'plus'`` or ``'minus'``.</span>
+<span class="sd">    """</span>
+    <span class="n">bold_dir</span><span class="p">,</span> <span class="n">plus_dir</span><span class="p">,</span> <span class="n">minus_dir</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">d</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">d</span> <span class="o">:=</span> <span class="n">sidecar_metadata</span><span class="p">(</span><span class="n">nifti_path</span><span class="o">=</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PhaseEncodingDirection"</span><span class="p">))</span>
+        <span class="ow">and</span> <span class="n">phase_encoding_axis</span><span class="p">(</span><span class="n">direction</span><span class="o">=</span><span class="n">d</span><span class="p">)</span> <span class="o">==</span> <span class="n">pe_axis</span>
+        <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="n">bold_file</span><span class="p">,</span> <span class="o">*</span><span class="n">pair</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">bold_dir</span> <span class="ow">and</span> <span class="p">(</span><span class="n">bold_dir</span> <span class="o">==</span> <span class="n">minus_dir</span> <span class="ow">or</span> <span class="p">(</span><span class="n">plus_dir</span> <span class="ow">and</span> <span class="n">bold_dir</span> <span class="o">!=</span> <span class="n">plus_dir</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="s2">"minus"</span>
+    <span class="k">return</span> <span class="s2">"plus"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_same_grid</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="n">other</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">tol_mm</span><span class="o">=</span><span class="mf">0.1</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Raise unless two images sample the same voxel grid.</span>
+
+<span class="sd">    SUCOR pairs voxels by index, so the grid corners must agree within</span>
+<span class="sd">    ``tol_mm``, which absorbs header rounding but not a real shift. Affines</span>
+<span class="sd">    are taken in mm, so other declared spatial units are refused.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    img : nibabel.spatialimages.SpatialImage</span>
+<span class="sd">        Reference NIfTI image.</span>
+<span class="sd">    other : nibabel.spatialimages.SpatialImage</span>
+<span class="sd">        Image to validate against ``img``.</span>
+<span class="sd">    tol_mm : float, optional</span>
+<span class="sd">        Maximum allowed corner distance in millimetres.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If spatial units are not millimetres, spatial shapes differ, or voxel</span>
+<span class="sd">        grid corners differ by more than ``tol_mm``.</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">im</span> <span class="ow">in</span> <span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
+        <span class="n">unit</span> <span class="o">=</span> <span class="n">im</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">get_xyzt_units</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">unit</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"mm"</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">im</span><span class="o">.</span><span class="n">get_filename</span><span class="p">()</span><span class="si">}</span><span class="s2"> declares </span><span class="si">{</span><span class="n">unit</span><span class="si">}</span><span class="s2">; give mm."</span><span class="p">)</span>
+    <span class="n">shape</span> <span class="o">=</span> <span class="n">img</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">other</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span> <span class="o">!=</span> <span class="n">shape</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">other</span><span class="o">.</span><span class="n">get_filename</span><span class="p">()</span><span class="si">}</span><span class="s2"> has grid </span><span class="si">{</span><span class="n">other</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span><span class="si">}</span><span class="s2">, "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">img</span><span class="o">.</span><span class="n">get_filename</span><span class="p">()</span><span class="si">}</span><span class="s2"> has </span><span class="si">{</span><span class="n">shape</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
+    <span class="n">corners</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span><span class="o">*</span><span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">shape</span><span class="p">]))</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+    <span class="c1"># apply_affine is linear in the matrix</span>
+    <span class="n">diff</span> <span class="o">=</span> <span class="n">img</span><span class="o">.</span><span class="n">affine</span> <span class="o">-</span> <span class="n">other</span><span class="o">.</span><span class="n">affine</span>
+    <span class="n">gap</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">nib</span><span class="o">.</span><span class="n">affines</span><span class="o">.</span><span class="n">apply_affine</span><span class="p">(</span><span class="n">diff</span><span class="p">,</span> <span class="n">corners</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">gap</span> <span class="o">&gt;</span> <span class="n">tol_mm</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">other</span><span class="o">.</span><span class="n">get_filename</span><span class="p">()</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">img</span><span class="o">.</span><span class="n">get_filename</span><span class="p">()</span><span class="si">}</span><span class="s2"> differ in position "</span>
+            <span class="sa">f</span><span class="s2">"by up to </span><span class="si">{</span><span class="n">gap</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> mm; resample them to one grid first."</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_readout_scale</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">t_estimate</span><span class="p">,</span> <span class="n">t_apply</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return the readout-time scale factor between two EPI acquisitions.</span>
+
+<span class="sd">    The displacement in voxels scales linearly with the readout time, so a</span>
+<span class="sd">    field estimated on one acquisition and applied to another is multiplied</span>
+<span class="sd">    by ``t_apply / t_estimate``. Both None gives 1.0 (no rescaling).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    t_estimate : float or None</span>
+<span class="sd">        Total readout time (s) of the pair used to estimate the field.</span>
+<span class="sd">    t_apply : float or None</span>
+<span class="sd">        Total readout time (s) of the data the field is applied to.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    float</span>
+<span class="sd">        Multiplicative scale factor ``t_apply / t_estimate``, or ``1.0`` when</span>
+<span class="sd">        both inputs are None.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If only one readout time is known or either value is non-positive.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">t_estimate</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">t_apply</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">1.0</span>
+    <span class="k">if</span> <span class="n">t_estimate</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">t_apply</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">have</span><span class="p">,</span> <span class="n">miss</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">(</span><span class="s2">"apply"</span><span class="p">,</span> <span class="s2">"estimate"</span><span class="p">)</span> <span class="k">if</span> <span class="n">t_estimate</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(</span><span class="s2">"estimate"</span><span class="p">,</span> <span class="s2">"apply"</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"The readout time is known for the </span><span class="si">{</span><span class="n">have</span><span class="si">}</span><span class="s2"> side but not the </span><span class="si">{</span><span class="n">miss</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"side, so no rescale ratio can be formed. Give </span><span class="si">{</span><span class="n">miss</span><span class="si">}</span><span class="s2">_readout (or "</span>
+            <span class="s2">"a TotalReadoutTime sidecar for that input), or neither."</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">t_estimate</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">t_apply</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Readout times must be &gt; 0 (estimate=</span><span class="si">{</span><span class="n">t_estimate</span><span class="si">}</span><span class="s2">, apply=</span><span class="si">{</span><span class="n">t_apply</span><span class="si">}</span><span class="s2">)."</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">t_apply</span> <span class="o">/</span> <span class="n">t_estimate</span>
+
+
+<div class="viewcode-block" id="SUCORFlow">
+<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.align.SUCORFlow">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">SUCORFlow</span><span class="p">(</span><span class="n">Workflow</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Workflow for SUCOR susceptibility and eddy-current distortion correction.</span>
+
+<span class="sd">    Wraps :func:`dipy.align.sucor.sucor` and</span>
+<span class="sd">    :func:`dipy.align.sucor_eddy.eddy_correct_pair` for CLI execution via</span>
+<span class="sd">    ``dipy_correct_sucor``.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    dipy.align.sucor.sucor : Core susceptibility distortion correction.</span>
+<span class="sd">    dipy.align.sucor_eddy.eddy_correct_pair : Paired eddy and motion correction.</span>
+<span class="sd">    """</span>
+
+<div class="viewcode-block" id="SUCORFlow.get_short_name">
+<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.align.SUCORFlow.get_short_name">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_short_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return the short workflow identifier.</span>
+
+<span class="sd">        Used by DIPY's workflow runner to construct default output names.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str</span>
+<span class="sd">            Short name ``'sucor'``.</span>
+
+<span class="sd">        See Also</span>
+<span class="sd">        --------</span>
+<span class="sd">        SUCORFlow.run : Execute the SUCOR workflow.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="s2">"sucor"</span></div>
+
+
+<div class="viewcode-block" id="SUCORFlow.run">
+<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.align.SUCORFlow.run">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">input_files_plus</span><span class="p">,</span>
+        <span class="n">input_files_minus</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">bold_file</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">bold_pe_direction</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">bold_jacobian</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">pe_axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">pe_direction</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">b0_ref</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">estimate_readout</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">apply_readout</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">tau</span><span class="o">=</span><span class="mf">1.5</span><span class="p">,</span>
+        <span class="n">interpolation</span><span class="o">=</span><span class="s2">"linear"</span><span class="p">,</span>
+        <span class="n">skip_refine</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">skip_align_arms</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">skip_harmonize_gain</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">eddy</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">eddy_iters</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="n">bvalues_files_plus</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">bvectors_files_plus</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">bvalues_files_minus</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">bvectors_files_minus</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">device</span><span class="o">=</span><span class="s2">"cpu"</span><span class="p">,</span>
+        <span class="n">num_threads</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">uncertainty</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">out_dir</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
+        <span class="n">out_plus</span><span class="o">=</span><span class="s2">"sucor_plus.nii.gz"</span><span class="p">,</span>
+        <span class="n">out_minus</span><span class="o">=</span><span class="s2">"sucor_minus.nii.gz"</span><span class="p">,</span>
+        <span class="n">out_bold</span><span class="o">=</span><span class="s2">"sucor_bold.nii.gz"</span><span class="p">,</span>
+        <span class="n">out_field</span><span class="o">=</span><span class="s2">"sucor_field.nii.gz"</span><span class="p">,</span>
+        <span class="n">out_jacobian</span><span class="o">=</span><span class="s2">"sucor_jacobian.nii.gz"</span><span class="p">,</span>
+        <span class="n">out_bvecs_plus</span><span class="o">=</span><span class="s2">"sucor_plus.bvec"</span><span class="p">,</span>
+        <span class="n">out_bvecs_minus</span><span class="o">=</span><span class="s2">"sucor_minus.bvec"</span><span class="p">,</span>
+        <span class="n">out_bvals_plus</span><span class="o">=</span><span class="s2">"sucor_plus.bval"</span><span class="p">,</span>
+        <span class="n">out_bvals_minus</span><span class="o">=</span><span class="s2">"sucor_minus.bval"</span><span class="p">,</span>
+        <span class="n">out_compression</span><span class="o">=</span><span class="s2">"sucor_compression.nii.gz"</span><span class="p">,</span>
+        <span class="n">out_pileup_mask</span><span class="o">=</span><span class="s2">"sucor_pileup_mask.nii.gz"</span><span class="p">,</span>
+        <span class="n">out_misfit</span><span class="o">=</span><span class="s2">"sucor_misfit.nii.gz"</span><span class="p">,</span>
+        <span class="n">out_field_sd</span><span class="o">=</span><span class="s2">"sucor_field_sd.nii.gz"</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Susceptibility distortion correction of opposite phase-encoding EPI.</span>
+
+<span class="sd">        SUCOR estimates a displacement field along the phase-encoding (PE)</span>
+<span class="sd">        axis from a pair of EPI volumes acquired with opposite PE polarity and</span>
+<span class="sd">        corrects the data with a mass-conserving pullback of that field (see</span>
+<span class="sd">        :func:`dipy.align.sucor.sucor`).</span>
+
+<span class="sd">        In diffusion MRI, give the two DWI series: the field is estimated from</span>
+<span class="sd">        volume ``b0_ref`` of the pair, and both series are corrected. In</span>
+<span class="sd">        functional MRI, give the spin-echo fieldmap pair and ``bold_file``:</span>
+<span class="sd">        the field is estimated from the fieldmap pair and applied to the BOLD</span>
+<span class="sd">        series.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        input_files_plus : str or Path</span>
+<span class="sd">            Path to the PE+ (blip-up) series or fieldmap. This path may</span>
+<span class="sd">            contain wildcards to process multiple inputs at once.</span>
+<span class="sd">        input_files_minus : str or Path</span>
+<span class="sd">            Path to the PE- (blip-down) series or fieldmap, one per PE+ input,</span>
+<span class="sd">            on the PE+ grid within 0.1 mm, with affines in mm.</span>
+<span class="sd">        bold_file : str or Path, optional</span>
+<span class="sd">            Path to the fMRI BOLD series to correct, on the fieldmap grid.</span>
+<span class="sd">            If given, only the BOLD series is corrected. It is a single file,</span>
+<span class="sd">            used with every input pair.</span>
+<span class="sd">        bold_pe_direction : str, optional</span>
+<span class="sd">            Phase-encoding polarity of the fMRI BOLD series, 'plus' (as</span>
+<span class="sd">            ``input_files_plus``) or 'minus'. The series is taken to lie in</span>
+<span class="sd">            the head pose of the input of that polarity. By default, 'minus'</span>
+<span class="sd">            if its sidecar ``PhaseEncodingDirection`` is that of</span>
+<span class="sd">            ``input_files_minus`` or opposite that of ``input_files_plus``,</span>
+<span class="sd">            else 'plus'.</span>
+<span class="sd">        bold_jacobian : bool, optional</span>
+<span class="sd">            If True, keep the Jacobian factor when the BOLD series is</span>
+<span class="sd">            resampled, which conserves the signal sum along PE (appropriate</span>
+<span class="sd">            for spin-echo BOLD). By default the factor is omitted because</span>
+<span class="sd">            gradient-echo signal is not conserved under distortion.</span>
+<span class="sd">        pe_axis : int, optional</span>
+<span class="sd">            Phase-encoding axis of the voxel array (0, 1 or 2). If neither</span>
+<span class="sd">            ``pe_axis`` nor ``pe_direction`` is given, the axis is read from</span>
+<span class="sd">            the BIDS JSON sidecars of the pair (``PhaseEncodingDirection``,</span>
+<span class="sd">            ``PhaseEncodingAxis``) and, without them, from the NIfTI headers</span>
+<span class="sd">            (the phase dimension of ``dim_info``). It is an error if none of</span>
+<span class="sd">            these gives it.</span>
+<span class="sd">        pe_direction : str, optional</span>
+<span class="sd">            Phase-encoding direction as BIDS writes it in</span>
+<span class="sd">            ``PhaseEncodingDirection``: 'i', 'j' or 'k', with or without a</span>
+<span class="sd">            trailing '-'. If given, it sets the phase-encoding axis in place</span>
+<span class="sd">            of ``pe_axis``.</span>
+<span class="sd">        b0_ref : int, optional</span>
+<span class="sd">            Volume of 4-D inputs used to estimate the field. With</span>
+<span class="sd">            ``bvalues_files_plus`` or ``bvalues_files_minus``, the first b0</span>
+<span class="sd">            of that series is used if this volume is not a b0.</span>
+<span class="sd">        estimate_readout : float, optional</span>
+<span class="sd">            Total readout time (s) of the pair the field is estimated from.</span>
+<span class="sd">            By default read from the BIDS JSON sidecar of the first input</span>
+<span class="sd">            that has one.</span>
+<span class="sd">        apply_readout : float, optional</span>
+<span class="sd">            Total readout time (s) of the data the field is applied to: the</span>
+<span class="sd">            BOLD series in fMRI, the two input series otherwise. By default</span>
+<span class="sd">            read from the BIDS JSON sidecar of the BOLD series; without a</span>
+<span class="sd">            BOLD series it is ``estimate_readout``, because the field then</span>
+<span class="sd">            corrects the pair it is estimated from. The field is multiplied</span>
+<span class="sd">            by ``apply_readout / estimate_readout``; with neither known it</span>
+<span class="sd">            is not rescaled, and with only one known an error is raised.</span>
+<span class="sd">        tau : float, optional</span>
+<span class="sd">            Edge knee of the field regularization, in units of the field</span>
+<span class="sd">            noise across PE. Lower gives a sharper, noisier field.</span>
+<span class="sd">        interpolation : str, optional</span>
+<span class="sd">            Interpolation of the correction along PE: 'linear', or 'cubic'</span>
+<span class="sd">            (monotone cubic, sharper). Both conserve the signal sum along</span>
+<span class="sd">            each PE line.</span>
+<span class="sd">        skip_refine : bool, optional</span>
+<span class="sd">            Skip the refinement of the field on the image intensities</span>
+<span class="sd">            (faster, less polished correction).</span>
+<span class="sd">        skip_align_arms : bool, optional</span>
+<span class="sd">            Skip the removal of rigid motion between the two acquisitions.</span>
+<span class="sd">        skip_harmonize_gain : bool, optional</span>
+<span class="sd">            Skip the removal of the smooth intensity ratio of the two</span>
+<span class="sd">            acquisitions.</span>
+<span class="sd">        eddy : bool, optional</span>
+<span class="sd">            Diffusion MRI only: also correct eddy currents and the motion of</span>
+<span class="sd">            every volume, together with the susceptibility distortion (see</span>
+<span class="sd">            :func:`dipy.align.sucor_eddy.eddy_correct_pair`).</span>
+<span class="sd">            Needs two 4-D series and their gradient files; sibling ``.bval``</span>
+<span class="sd">            and ``.bvec`` files next to the input NIfTIs are discovered</span>
+<span class="sd">            automatically unless overridden with ``bvalues_files_*`` /</span>
+<span class="sd">            ``bvectors_files_*``. The susceptibility field is then estimated</span>
+<span class="sd">            from the mean b0 of each series, and the fully corrected series</span>
+<span class="sd">            are written to ``out_plus`` and ``out_minus``, both on the grid of</span>
+<span class="sd">            the PE+ series, alongside their rotated b-vectors and b-values.</span>
+<span class="sd">        eddy_iters : int, optional</span>
+<span class="sd">            With ``eddy``: number of rounds in which every volume is predicted</span>
+<span class="sd">            from the others and corrected against its prediction.</span>
+<span class="sd">        bvalues_files_plus : str or Path, optional</span>
+<span class="sd">            Path to the b-values file of ``input_files_plus``. With ``eddy``,</span>
+<span class="sd">            auto-discovered next to ``input_files_plus`` if omitted; without</span>
+<span class="sd">            ``eddy`` it is used to check ``b0_ref``.</span>
+<span class="sd">        bvectors_files_plus : str or Path, optional</span>
+<span class="sd">            With ``eddy``: path to the b-vectors file of ``input_files_plus``</span>
+<span class="sd">            (auto-discovered next to ``input_files_plus`` if omitted).</span>
+<span class="sd">        bvalues_files_minus : str or Path, optional</span>
+<span class="sd">            Path to the b-values file of ``input_files_minus``. With ``eddy``,</span>
+<span class="sd">            auto-discovered next to ``input_files_minus`` if omitted; without</span>
+<span class="sd">            ``eddy`` it is used to check ``b0_ref``.</span>
+<span class="sd">        bvectors_files_minus : str or Path, optional</span>
+<span class="sd">            With ``eddy``: path to the b-vectors file of ``input_files_minus``</span>
+<span class="sd">            (auto-discovered next to ``input_files_minus`` if omitted).</span>
+<span class="sd">        device : str, optional</span>
+<span class="sd">            Where the field refinement runs: 'cpu', 'webgpu' (a GPU, with</span>
+<span class="sd">            the wgpu package) or 'auto' (the GPU where one is found).</span>
+<span class="sd">        num_threads : int, optional</span>
+<span class="sd">            Number of CPU threads. If None, all usable CPUs. With ``eddy`` it</span>
+<span class="sd">            is also the number of worker processes, one volume each.</span>
+<span class="sd">        uncertainty : bool, optional</span>
+<span class="sd">            If True, also compute and write per-voxel observability and field</span>
+<span class="sd">            uncertainty maps (``out_compression``, ``out_pileup_mask``,</span>
+<span class="sd">            ``out_misfit``, ``out_field_sd``) using the default parameters</span>
+<span class="sd">            (8 noise-perturbed solves, pile-up threshold 0.85, seed 0).</span>
+<span class="sd">        out_dir : str or Path, optional</span>
+<span class="sd">            Output directory.</span>
+<span class="sd">        out_plus : str, optional</span>
+<span class="sd">            Name of the corrected PE+ series. Corrected series keep the header</span>
+<span class="sd">            (e.g. TR and on-disk data type) of their input.</span>
+<span class="sd">        out_minus : str, optional</span>
+<span class="sd">            Name of the corrected PE- series. Without ``eddy``, it stays in the</span>
+<span class="sd">            PE- run's frame; with ``eddy``, it is on the PE+ grid.</span>
+<span class="sd">        out_bold : str, optional</span>
+<span class="sd">            Name of the corrected BOLD series (fMRI).</span>
+<span class="sd">        out_field : str, optional</span>
+<span class="sd">            Name of the displacement field (voxels along PE) applied to the</span>
+<span class="sd">            PE+ data, or to the BOLD series.</span>
+<span class="sd">        out_jacobian : str, optional</span>
+<span class="sd">            Name of the Jacobian map ``1 + du/dx_PE`` (``1 - du/dx_PE`` for a</span>
+<span class="sd">            'minus' BOLD series); values &lt;= 0 mark folding.</span>
+<span class="sd">        out_bvecs_plus : str, optional</span>
+<span class="sd">            With ``eddy``: name of the b-vectors of the PE+ series, rotated by</span>
+<span class="sd">            the motion of each volume.</span>
+<span class="sd">        out_bvecs_minus : str, optional</span>
+<span class="sd">            With ``eddy``: name of the rotated b-vectors of the PE- series.</span>
+<span class="sd">        out_bvals_plus : str, optional</span>
+<span class="sd">            With ``eddy``: name of the b-values file matching ``out_plus``.</span>
+<span class="sd">        out_bvals_minus : str, optional</span>
+<span class="sd">            With ``eddy``: name of the b-values file matching ``out_minus``.</span>
+<span class="sd">        out_compression : str, optional</span>
+<span class="sd">            With ``uncertainty``: name of the one-sided maximum PE compression</span>
+<span class="sd">            map of the applied field.</span>
+<span class="sd">        out_pileup_mask : str, optional</span>
+<span class="sd">            With ``uncertainty``: name of the binary pile-up mask where</span>
+<span class="sd">            compression &gt;= 0.85.</span>
+<span class="sd">        out_misfit : str, optional</span>
+<span class="sd">            With ``uncertainty``: name of the smoothed relative residual</span>
+<span class="sd">            between corrected opposite-PE b0 images, in the frame of</span>
+<span class="sd">            ``input_files_plus``.</span>
+<span class="sd">        out_field_sd : str, optional</span>
+<span class="sd">            With ``uncertainty``: name of the per-voxel field standard</span>
+<span class="sd">            deviation map (voxels), in the frame of ``input_files_plus``.</span>
+
+<span class="sd">        See Also</span>
+<span class="sd">        --------</span>
+<span class="sd">        dipy.align.sucor.sucor : Core susceptibility distortion correction.</span>
+<span class="sd">        dipy.align.sucor.sucor_bold : Direct fMRI BOLD susceptibility correction.</span>
+<span class="sd">        dipy.align.sucor_eddy.eddy_correct_pair : Paired eddy and motion correction.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">bold_pe_direction</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"plus"</span><span class="p">,</span> <span class="s2">"minus"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"bold_pe_direction must be 'plus' or 'minus', not "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">bold_pe_direction</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="n">requested_pe_axis</span> <span class="o">=</span> <span class="n">pe_axis</span>
+        <span class="k">if</span> <span class="n">eddy</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">bold_file</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"eddy corrects diffusion series; drop bold_file."</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">eddy_iters</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"eddy_iters must be 1 or more."</span><span class="p">)</span>
+        <span class="n">io_it</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_io_iterator</span><span class="p">()</span>
+        <span class="k">for</span> <span class="p">(</span>
+            <span class="n">fplus</span><span class="p">,</span>
+            <span class="n">fminus</span><span class="p">,</span>
+            <span class="n">oplus</span><span class="p">,</span>
+            <span class="n">ominus</span><span class="p">,</span>
+            <span class="n">obold</span><span class="p">,</span>
+            <span class="n">ofield</span><span class="p">,</span>
+            <span class="n">ojac</span><span class="p">,</span>
+            <span class="n">obvec_plus</span><span class="p">,</span>
+            <span class="n">obvec_minus</span><span class="p">,</span>
+            <span class="n">obval_plus</span><span class="p">,</span>
+            <span class="n">obval_minus</span><span class="p">,</span>
+            <span class="n">ocomp</span><span class="p">,</span>
+            <span class="n">opileup</span><span class="p">,</span>
+            <span class="n">omisfit</span><span class="p">,</span>
+            <span class="n">ofield_sd</span><span class="p">,</span>
+        <span class="p">)</span> <span class="ow">in</span> <span class="n">io_it</span><span class="p">:</span>
+            <span class="n">eddy_out</span> <span class="o">=</span> <span class="p">(</span><span class="n">obvec_plus</span><span class="p">,</span> <span class="n">obvec_minus</span><span class="p">,</span> <span class="n">obval_plus</span><span class="p">,</span> <span class="n">obval_minus</span><span class="p">)</span>
+            <span class="n">unc_out</span> <span class="o">=</span> <span class="p">(</span><span class="n">ocomp</span><span class="p">,</span> <span class="n">opileup</span><span class="p">,</span> <span class="n">omisfit</span><span class="p">,</span> <span class="n">ofield_sd</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">eddy</span><span class="p">:</span>
+                <span class="n">gradient_files</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="n">_resolve_gradient_file</span><span class="p">(</span>
+                        <span class="n">nifti_path</span><span class="o">=</span><span class="n">fplus</span><span class="p">,</span>
+                        <span class="n">explicit_path</span><span class="o">=</span><span class="n">bvalues_files_plus</span><span class="p">,</span>
+                        <span class="n">extensions</span><span class="o">=</span><span class="p">(</span><span class="s2">".bval"</span><span class="p">,</span> <span class="s2">".bvals"</span><span class="p">),</span>
+                    <span class="p">),</span>
+                    <span class="n">_resolve_gradient_file</span><span class="p">(</span>
+                        <span class="n">nifti_path</span><span class="o">=</span><span class="n">fplus</span><span class="p">,</span>
+                        <span class="n">explicit_path</span><span class="o">=</span><span class="n">bvectors_files_plus</span><span class="p">,</span>
+                        <span class="n">extensions</span><span class="o">=</span><span class="p">(</span><span class="s2">".bvec"</span><span class="p">,</span> <span class="s2">".bvecs"</span><span class="p">),</span>
+                    <span class="p">),</span>
+                    <span class="n">_resolve_gradient_file</span><span class="p">(</span>
+                        <span class="n">nifti_path</span><span class="o">=</span><span class="n">fminus</span><span class="p">,</span>
+                        <span class="n">explicit_path</span><span class="o">=</span><span class="n">bvalues_files_minus</span><span class="p">,</span>
+                        <span class="n">extensions</span><span class="o">=</span><span class="p">(</span><span class="s2">".bval"</span><span class="p">,</span> <span class="s2">".bvals"</span><span class="p">),</span>
+                    <span class="p">),</span>
+                    <span class="n">_resolve_gradient_file</span><span class="p">(</span>
+                        <span class="n">nifti_path</span><span class="o">=</span><span class="n">fminus</span><span class="p">,</span>
+                        <span class="n">explicit_path</span><span class="o">=</span><span class="n">bvectors_files_minus</span><span class="p">,</span>
+                        <span class="n">extensions</span><span class="o">=</span><span class="p">(</span><span class="s2">".bvec"</span><span class="p">,</span> <span class="s2">".bvecs"</span><span class="p">),</span>
+                    <span class="p">),</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">gradient_files</span><span class="p">):</span>
+                    <span class="n">missing</span> <span class="o">=</span> <span class="p">[</span>
+                        <span class="n">name</span>
+                        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
+                            <span class="p">(</span>
+                                <span class="s2">"bvalues_files_plus"</span><span class="p">,</span>
+                                <span class="s2">"bvectors_files_plus"</span><span class="p">,</span>
+                                <span class="s2">"bvalues_files_minus"</span><span class="p">,</span>
+                                <span class="s2">"bvectors_files_minus"</span><span class="p">,</span>
+                            <span class="p">),</span>
+                            <span class="n">gradient_files</span><span class="p">,</span>
+                        <span class="p">)</span>
+                        <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span>
+                    <span class="p">]</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"eddy could not find </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s2">; place "</span>
+                        <span class="s2">"matching .bval/.bvec files next to the input NIfTIs "</span>
+                        <span class="s2">"or pass them explicitly."</span>
+                    <span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
+                    <span class="p">(</span>
+                        <span class="n">bvalues_files_plus</span><span class="p">,</span>
+                        <span class="n">bvectors_files_plus</span><span class="p">,</span>
+                        <span class="n">bvalues_files_minus</span><span class="p">,</span>
+                        <span class="n">bvectors_files_minus</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">):</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                        <span class="s2">"Resolved eddy gradient files: "</span>
+                        <span class="sa">f</span><span class="s2">"plus=(</span><span class="si">{</span><span class="n">gradient_files</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">gradient_files</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">), "</span>
+                        <span class="sa">f</span><span class="s2">"minus=(</span><span class="si">{</span><span class="n">gradient_files</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">gradient_files</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
+                    <span class="p">)</span>
+            <span class="n">pe_axis</span><span class="p">,</span> <span class="n">source</span> <span class="o">=</span> <span class="n">resolve_phase_encoding_axis</span><span class="p">(</span>
+                <span class="n">pe_axis</span><span class="o">=</span><span class="n">requested_pe_axis</span><span class="p">,</span>
+                <span class="n">pe_direction</span><span class="o">=</span><span class="n">pe_direction</span><span class="p">,</span>
+                <span class="n">nifti_paths</span><span class="o">=</span><span class="p">(</span><span class="n">fplus</span><span class="p">,</span> <span class="n">fminus</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phase-encoding axis </span><span class="si">{</span><span class="n">pe_axis</span><span class="si">}</span><span class="s2">, from </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Loading </span><span class="si">{</span><span class="n">fplus</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">fminus</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">data_plus</span><span class="p">,</span> <span class="n">affine_plus</span><span class="p">,</span> <span class="n">img_plus</span> <span class="o">=</span> <span class="n">load_nifti</span><span class="p">(</span><span class="n">fplus</span><span class="p">,</span> <span class="n">return_img</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">data_minus</span><span class="p">,</span> <span class="n">affine_minus</span><span class="p">,</span> <span class="n">img_minus</span> <span class="o">=</span> <span class="n">load_nifti</span><span class="p">(</span><span class="n">fminus</span><span class="p">,</span> <span class="n">return_img</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">_check_same_grid</span><span class="p">(</span><span class="n">img_plus</span><span class="p">,</span> <span class="n">img_minus</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">bold_file</span><span class="p">:</span>
+                <span class="n">img_bold</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">bold_file</span><span class="p">)</span>  <span class="c1"># header only until the field is fit</span>
+                <span class="n">_check_same_grid</span><span class="p">(</span><span class="n">img_plus</span><span class="p">,</span> <span class="n">img_bold</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">sidecar_pe_axis</span><span class="p">(</span><span class="n">nifti_path</span><span class="o">=</span><span class="n">bold_file</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">pe_axis</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"The sidecar of </span><span class="si">{</span><span class="n">bold_file</span><span class="si">}</span><span class="s2"> gives a phase-encoding axis "</span>
+                        <span class="sa">f</span><span class="s2">"other than </span><span class="si">{</span><span class="n">pe_axis</span><span class="si">}</span><span class="s2">, the axis of the pair."</span>
+                    <span class="p">)</span>
+            <span class="n">t_plus</span> <span class="o">=</span> <span class="n">_readout_time</span><span class="p">(</span><span class="n">nifti_path</span><span class="o">=</span><span class="n">fplus</span><span class="p">)</span>
+            <span class="n">t_minus</span> <span class="o">=</span> <span class="n">_readout_time</span><span class="p">(</span><span class="n">nifti_path</span><span class="o">=</span><span class="n">fminus</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">t_plus</span> <span class="ow">and</span> <span class="n">t_minus</span> <span class="ow">and</span> <span class="nb">abs</span><span class="p">(</span><span class="n">t_plus</span> <span class="o">-</span> <span class="n">t_minus</span><span class="p">)</span> <span class="o">/</span> <span class="n">t_plus</span> <span class="o">&gt;</span> <span class="mf">0.01</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"The sidecar readout times of the pair differ (</span><span class="si">{</span><span class="n">t_plus</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2"> s "</span>
+                    <span class="sa">f</span><span class="s2">"vs </span><span class="si">{</span><span class="n">t_minus</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2"> s); an opposite-PE pair should share them."</span>
+                <span class="p">)</span>
+            <span class="c1"># each readout time is its option, else the first sidecar that has one</span>
+            <span class="n">pair_times</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span><span class="n">t_plus</span><span class="p">,</span> <span class="n">t_minus</span><span class="p">)</span> <span class="k">if</span> <span class="n">t</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">]</span>
+            <span class="n">t_est</span> <span class="o">=</span> <span class="n">estimate_readout</span>
+            <span class="k">if</span> <span class="n">t_est</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">pair_times</span><span class="p">:</span>
+                <span class="n">t_est</span> <span class="o">=</span> <span class="n">pair_times</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">t_app</span> <span class="o">=</span> <span class="n">apply_readout</span>
+            <span class="k">if</span> <span class="n">t_app</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="c1"># without a BOLD series the field corrects the pair it is</span>
+                <span class="c1"># estimated from, at that pair's readout time</span>
+                <span class="n">t_app</span> <span class="o">=</span> <span class="n">_readout_time</span><span class="p">(</span><span class="n">nifti_path</span><span class="o">=</span><span class="n">bold_file</span><span class="p">)</span> <span class="k">if</span> <span class="n">bold_file</span> <span class="k">else</span> <span class="n">t_est</span>
+            <span class="n">scale</span> <span class="o">=</span> <span class="n">_readout_scale</span><span class="p">(</span><span class="n">t_estimate</span><span class="o">=</span><span class="n">t_est</span><span class="p">,</span> <span class="n">t_apply</span><span class="o">=</span><span class="n">t_app</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">scale</span> <span class="o">!=</span> <span class="mf">1.0</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Readout rescale: estimate </span><span class="si">{</span><span class="n">t_est</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2"> s, apply "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">t_app</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2"> s, field x </span><span class="si">{</span><span class="n">scale</span><span class="si">:</span><span class="s2">.5f</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+
+            <span class="n">unc_kwargs</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"uncertainty"</span><span class="p">:</span> <span class="n">uncertainty</span><span class="p">,</span>
+                <span class="s2">"unc_out"</span><span class="p">:</span> <span class="n">unc_out</span><span class="p">,</span>
+            <span class="p">}</span>
+            <span class="n">sucor_kwargs</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"tau"</span><span class="p">:</span> <span class="n">tau</span><span class="p">,</span>
+                <span class="s2">"refine"</span><span class="p">:</span> <span class="ow">not</span> <span class="n">skip_refine</span><span class="p">,</span>
+                <span class="s2">"align_arms"</span><span class="p">:</span> <span class="ow">not</span> <span class="n">skip_align_arms</span><span class="p">,</span>
+                <span class="s2">"harmonize_gain"</span><span class="p">:</span> <span class="ow">not</span> <span class="n">skip_harmonize_gain</span><span class="p">,</span>
+                <span class="s2">"interpolation"</span><span class="p">:</span> <span class="n">interpolation</span><span class="p">,</span>
+                <span class="s2">"device"</span><span class="p">:</span> <span class="n">device</span><span class="p">,</span>
+                <span class="s2">"num_threads"</span><span class="p">:</span> <span class="n">num_threads</span><span class="p">,</span>
+            <span class="p">}</span>
+
+            <span class="k">if</span> <span class="n">eddy</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_run_eddy</span><span class="p">(</span>
+                    <span class="n">data_plus</span><span class="p">,</span>
+                    <span class="n">data_minus</span><span class="p">,</span>
+                    <span class="n">affine_plus</span><span class="p">,</span>
+                    <span class="n">affine_minus</span><span class="p">,</span>
+                    <span class="n">gradient_files</span><span class="p">,</span>
+                    <span class="p">(</span><span class="n">oplus</span><span class="p">,</span> <span class="n">ominus</span><span class="p">,</span> <span class="n">ofield</span><span class="p">,</span> <span class="n">ojac</span><span class="p">,</span> <span class="o">*</span><span class="n">eddy_out</span><span class="p">),</span>
+                    <span class="n">hdrs</span><span class="o">=</span><span class="p">(</span><span class="n">img_plus</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">img_minus</span><span class="o">.</span><span class="n">header</span><span class="p">),</span>
+                    <span class="n">pe_axis</span><span class="o">=</span><span class="n">pe_axis</span><span class="p">,</span>
+                    <span class="n">eddy_iters</span><span class="o">=</span><span class="n">eddy_iters</span><span class="p">,</span>
+                    <span class="n">sucor_kwargs</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">sucor_kwargs</span><span class="p">,</span> <span class="s2">"field_scale"</span><span class="p">:</span> <span class="n">scale</span><span class="p">},</span>
+                    <span class="o">**</span><span class="n">unc_kwargs</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="k">continue</span>
+
+            <span class="n">vox_plus</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">affines</span><span class="o">.</span><span class="n">voxel_sizes</span><span class="p">(</span><span class="n">affine_plus</span><span class="p">)</span>
+            <span class="n">b0_ref_pair</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">handle_b0_idx</span><span class="p">(</span><span class="n">b0_ref</span><span class="p">,</span> <span class="n">bvalues_files_plus</span><span class="p">),</span>
+                <span class="n">handle_b0_idx</span><span class="p">(</span><span class="n">b0_ref</span><span class="p">,</span> <span class="n">bvalues_files_minus</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">bold_file</span><span class="p">:</span>
+                <span class="n">bold_pe</span> <span class="o">=</span> <span class="n">bold_pe_direction</span> <span class="ow">or</span> <span class="n">_bold_polarity</span><span class="p">(</span>
+                    <span class="n">bold_file</span><span class="o">=</span><span class="n">bold_file</span><span class="p">,</span> <span class="n">pair</span><span class="o">=</span><span class="p">(</span><span class="n">fplus</span><span class="p">,</span> <span class="n">fminus</span><span class="p">),</span> <span class="n">pe_axis</span><span class="o">=</span><span class="n">pe_axis</span>
+                <span class="p">)</span>
+                <span class="n">minus_bold</span> <span class="o">=</span> <span class="n">bold_pe</span> <span class="o">==</span> <span class="s2">"minus"</span>
+                <span class="n">corrected</span><span class="p">,</span> <span class="n">saved_field</span><span class="p">,</span> <span class="n">info</span> <span class="o">=</span> <span class="n">sucor_bold</span><span class="p">(</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">asanyarray</span><span class="p">(</span><span class="n">img_bold</span><span class="o">.</span><span class="n">dataobj</span><span class="p">),</span>
+                    <span class="n">data_plus</span><span class="p">,</span>
+                    <span class="n">data_minus</span><span class="p">,</span>
+                    <span class="n">vox_plus</span><span class="p">,</span>
+                    <span class="n">pe_axis</span><span class="o">=</span><span class="n">pe_axis</span><span class="p">,</span>
+                    <span class="n">bold_pe_direction</span><span class="o">=</span><span class="n">bold_pe</span><span class="p">,</span>
+                    <span class="n">b0_ref</span><span class="o">=</span><span class="n">b0_ref_pair</span><span class="p">,</span>
+                    <span class="n">field_scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span>
+                    <span class="n">jacobian_modulation</span><span class="o">=</span><span class="n">bold_jacobian</span><span class="p">,</span>
+                    <span class="n">return_info</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="o">**</span><span class="n">sucor_kwargs</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">field</span> <span class="o">=</span> <span class="n">info</span><span class="p">[</span><span class="s2">"field_plus"</span><span class="p">]</span>
+                <span class="n">c_plus</span> <span class="o">=</span> <span class="n">c_minus</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="n">save_nifti</span><span class="p">(</span>
+                    <span class="n">obold</span><span class="p">,</span>
+                    <span class="n">corrected</span><span class="p">,</span>
+                    <span class="n">img_bold</span><span class="o">.</span><span class="n">affine</span><span class="p">,</span>
+                    <span class="n">hdr</span><span class="o">=</span><span class="n">img_bold</span><span class="o">.</span><span class="n">header</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Corrected BOLD series saved as </span><span class="si">{</span><span class="n">obold</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">minus_bold</span> <span class="o">=</span> <span class="kc">False</span>
+                <span class="n">c_plus</span><span class="p">,</span> <span class="n">c_minus</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">info</span> <span class="o">=</span> <span class="n">sucor</span><span class="p">(</span>
+                    <span class="n">data_plus</span><span class="p">,</span>
+                    <span class="n">data_minus</span><span class="p">,</span>
+                    <span class="n">vox_plus</span><span class="p">,</span>
+                    <span class="n">pe_axis</span><span class="o">=</span><span class="n">pe_axis</span><span class="p">,</span>
+                    <span class="n">b0_ref</span><span class="o">=</span><span class="n">b0_ref_pair</span><span class="p">,</span>
+                    <span class="n">field_scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span>
+                    <span class="n">return_info</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="o">**</span><span class="n">sucor_kwargs</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">saved_field</span> <span class="o">=</span> <span class="n">field</span>
+                <span class="n">save_nifti</span><span class="p">(</span><span class="n">oplus</span><span class="p">,</span> <span class="n">c_plus</span><span class="p">,</span> <span class="n">affine_plus</span><span class="p">,</span> <span class="n">hdr</span><span class="o">=</span><span class="n">img_plus</span><span class="o">.</span><span class="n">header</span><span class="p">)</span>
+                <span class="n">save_nifti</span><span class="p">(</span><span class="n">ominus</span><span class="p">,</span> <span class="n">c_minus</span><span class="p">,</span> <span class="n">affine_minus</span><span class="p">,</span> <span class="n">hdr</span><span class="o">=</span><span class="n">img_minus</span><span class="o">.</span><span class="n">header</span><span class="p">)</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Corrected series saved as </span><span class="si">{</span><span class="n">oplus</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">ominus</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">jacobian</span> <span class="o">=</span> <span class="n">field_jacobian</span><span class="p">(</span><span class="n">saved_field</span><span class="p">,</span> <span class="n">pe_axis</span><span class="o">=</span><span class="n">pe_axis</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">minus_bold</span><span class="p">:</span>
+                <span class="n">jacobian</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">-</span> <span class="n">jacobian</span>
+            <span class="n">save_nifti</span><span class="p">(</span><span class="n">ofield</span><span class="p">,</span> <span class="n">saved_field</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="n">affine_plus</span><span class="p">)</span>
+            <span class="n">save_nifti</span><span class="p">(</span><span class="n">ojac</span><span class="p">,</span> <span class="n">jacobian</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="n">affine_plus</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Field and Jacobian saved as </span><span class="si">{</span><span class="n">ofield</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">ojac</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_save_uncertainty</span><span class="p">(</span>
+                <span class="n">data_plus</span><span class="p">,</span>
+                <span class="n">data_minus</span><span class="p">,</span>
+                <span class="n">vox_plus</span><span class="p">,</span>
+                <span class="n">affine_plus</span><span class="p">,</span>
+                <span class="n">field</span><span class="p">,</span>
+                <span class="n">c_plus</span><span class="p">,</span>
+                <span class="n">c_minus</span><span class="p">,</span>
+                <span class="n">info</span><span class="p">,</span>
+                <span class="n">pe_axis</span><span class="o">=</span><span class="n">pe_axis</span><span class="p">,</span>
+                <span class="n">b0_ref</span><span class="o">=</span><span class="n">b0_ref_pair</span><span class="p">,</span>
+                <span class="n">field_scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span>
+                <span class="n">applied_field</span><span class="o">=</span><span class="n">saved_field</span><span class="p">,</span>
+                <span class="o">**</span><span class="n">unc_kwargs</span><span class="p">,</span>
+                <span class="o">**</span><span class="n">sucor_kwargs</span><span class="p">,</span>
+            <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_save_uncertainty</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">data_plus</span><span class="p">,</span>
+        <span class="n">data_minus</span><span class="p">,</span>
+        <span class="n">voxel_size</span><span class="p">,</span>
+        <span class="n">affine</span><span class="p">,</span>
+        <span class="n">field</span><span class="p">,</span>
+        <span class="n">corr_plus</span><span class="p">,</span>
+        <span class="n">corr_minus</span><span class="p">,</span>
+        <span class="n">info</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">pe_axis</span><span class="p">,</span>
+        <span class="n">b0_ref</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">uncertainty</span><span class="p">,</span>
+        <span class="n">unc_out</span><span class="p">,</span>
+        <span class="n">field_scale</span><span class="p">,</span>
+        <span class="n">applied_field</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">sucor_kwargs</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Compute and save observability and field-uncertainty maps if requested.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        data_plus, data_minus : ndarray</span>
+<span class="sd">            Input PE+ and PE- volumes or series.</span>
+<span class="sd">        voxel_size : sequence of 3 floats</span>
+<span class="sd">            Voxel sizes in millimetres.</span>
+<span class="sd">        affine : ndarray, shape (4, 4)</span>
+<span class="sd">            Voxel-to-world affine for saved maps.</span>
+<span class="sd">        field : ndarray, shape (X, Y, Z)</span>
+<span class="sd">            Estimated displacement field in the PE+ frame.</span>
+<span class="sd">        corr_plus, corr_minus : ndarray or None</span>
+<span class="sd">            Corrected PE+ and PE- images when already computed.</span>
+<span class="sd">        info : dict</span>
+<span class="sd">            Diagnostics dictionary returned by :func:`dipy.align.sucor.sucor`</span>
+<span class="sd">            or :func:`dipy.align.sucor.sucor_bold`.</span>
+<span class="sd">        pe_axis : int</span>
+<span class="sd">            Phase-encoding axis of the voxel array.</span>
+<span class="sd">        b0_ref : int or tuple of int, optional</span>
+<span class="sd">            Reference volume index or pair of indices.</span>
+<span class="sd">        uncertainty : bool</span>
+<span class="sd">            Whether to compute and save uncertainty maps using default</span>
+<span class="sd">            parameters (8 noise-perturbed solves, pile-up threshold 0.85,</span>
+<span class="sd">            seed 0).</span>
+<span class="sd">        unc_out : tuple of 4 paths</span>
+<span class="sd">            Output paths ``(out_compression, out_pileup_mask, out_misfit,</span>
+<span class="sd">            out_field_sd)``.</span>
+<span class="sd">        field_scale : float</span>
+<span class="sd">            Readout-time scale factor.</span>
+<span class="sd">        applied_field : ndarray, shape (X, Y, Z), optional</span>
+<span class="sd">            Field actually applied (e.g., PE- frame field for a minus BOLD</span>
+<span class="sd">            series), used to compute compression and pile-up maps.</span>
+<span class="sd">        **sucor_kwargs</span>
+<span class="sd">            Arguments of :func:`dipy.align.sucor.sucor`.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">uncertainty</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">ocomp</span><span class="p">,</span> <span class="n">opileup</span><span class="p">,</span> <span class="n">omisfit</span><span class="p">,</span> <span class="n">ofield_sd</span> <span class="o">=</span> <span class="n">unc_out</span>
+        <span class="n">unc</span> <span class="o">=</span> <span class="n">estimate_uncertainty</span><span class="p">(</span>
+            <span class="n">data_plus</span><span class="p">,</span>
+            <span class="n">data_minus</span><span class="p">,</span>
+            <span class="n">voxel_size</span><span class="p">,</span>
+            <span class="n">field</span><span class="o">=</span><span class="n">field</span><span class="p">,</span>
+            <span class="n">corr_plus</span><span class="o">=</span><span class="n">corr_plus</span><span class="p">,</span>
+            <span class="n">corr_minus</span><span class="o">=</span><span class="n">corr_minus</span><span class="p">,</span>
+            <span class="n">info</span><span class="o">=</span><span class="n">info</span><span class="p">,</span>
+            <span class="n">pe_axis</span><span class="o">=</span><span class="n">pe_axis</span><span class="p">,</span>
+            <span class="n">b0_ref</span><span class="o">=</span><span class="n">b0_ref</span><span class="p">,</span>
+            <span class="n">n_samples</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+            <span class="n">field_scale</span><span class="o">=</span><span class="n">field_scale</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">sucor_kwargs</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">applied_field</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># a minus BOLD series gets the PE- frame field: map what was applied</span>
+            <span class="n">unc</span><span class="p">[</span><span class="s2">"compression"</span><span class="p">]</span> <span class="o">=</span> <span class="n">field_compression</span><span class="p">(</span><span class="n">applied_field</span><span class="p">,</span> <span class="n">pe_axis</span><span class="o">=</span><span class="n">pe_axis</span><span class="p">)</span>
+            <span class="n">unc</span><span class="p">[</span><span class="s2">"pileup_mask"</span><span class="p">]</span> <span class="o">=</span> <span class="n">unc</span><span class="p">[</span><span class="s2">"compression"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">unc</span><span class="p">[</span><span class="s2">"pileup_threshold"</span><span class="p">]</span>
+        <span class="n">save_nifti</span><span class="p">(</span><span class="n">ocomp</span><span class="p">,</span> <span class="n">unc</span><span class="p">[</span><span class="s2">"compression"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="n">affine</span><span class="p">)</span>
+        <span class="n">save_nifti</span><span class="p">(</span><span class="n">opileup</span><span class="p">,</span> <span class="n">unc</span><span class="p">[</span><span class="s2">"pileup_mask"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">),</span> <span class="n">affine</span><span class="p">)</span>
+        <span class="n">save_nifti</span><span class="p">(</span><span class="n">omisfit</span><span class="p">,</span> <span class="n">unc</span><span class="p">[</span><span class="s2">"misfit"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="n">affine</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Observability maps saved as </span><span class="si">{</span><span class="n">ocomp</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">opileup</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">omisfit</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">unc</span><span class="p">[</span><span class="s2">"field_sd"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">save_nifti</span><span class="p">(</span><span class="n">ofield_sd</span><span class="p">,</span> <span class="n">unc</span><span class="p">[</span><span class="s2">"field_sd"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="n">affine</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Field uncertainty s.d. saved as </span><span class="si">{</span><span class="n">ofield_sd</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_run_eddy</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">data_plus</span><span class="p">,</span>
+        <span class="n">data_minus</span><span class="p">,</span>
+        <span class="n">affine</span><span class="p">,</span>
+        <span class="n">affine_minus</span><span class="p">,</span>
+        <span class="n">gradient_files</span><span class="p">,</span>
+        <span class="n">outputs</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">pe_axis</span><span class="p">,</span>
+        <span class="n">eddy_iters</span><span class="p">,</span>
+        <span class="n">sucor_kwargs</span><span class="p">,</span>
+        <span class="n">uncertainty</span><span class="p">,</span>
+        <span class="n">unc_out</span><span class="p">,</span>
+        <span class="n">hdrs</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Susceptibility, eddy-current and motion correction of two series.</span>
+
+<span class="sd">        The field is estimated by SUCOR from the mean b0 of each series. Then</span>
+<span class="sd">        every volume is predicted from the others and corrected against its</span>
+<span class="sd">        prediction for its rigid motion and its eddy field, together with the</span>
+<span class="sd">        susceptibility field, and this is repeated ``eddy_iters`` times.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        data_plus, data_minus : ndarray, shape (X, Y, Z, N)</span>
+<span class="sd">            The two diffusion series.</span>
+<span class="sd">        affine : array, shape (4, 4)</span>
+<span class="sd">            Voxel-to-world affine of the PE+ series.</span>
+<span class="sd">        affine_minus : array, shape (4, 4)</span>
+<span class="sd">            Voxel-to-world affine of the PE- series, for its corrected mean</span>
+<span class="sd">            b0, which stays in the frame of that series. The corrected PE-</span>
+<span class="sd">            series is on the PE+ grid.</span>
+<span class="sd">        gradient_files : tuple of 4 paths</span>
+<span class="sd">            b-values and b-vectors files of the PE+ series, then of the PE-</span>
+<span class="sd">            series.</span>
+<span class="sd">        outputs : tuple of 8 paths</span>
+<span class="sd">            Corrected PE+ and PE- series, field, Jacobian, rotated b-vectors</span>
+<span class="sd">            and matching b-values of each polarity.</span>
+<span class="sd">        pe_axis : int</span>
+<span class="sd">            Phase-encoding axis of the voxel array.</span>
+<span class="sd">        eddy_iters : int</span>
+<span class="sd">            Number of prediction and correction rounds.</span>
+<span class="sd">        sucor_kwargs : dict</span>
+<span class="sd">            Other arguments of :func:`dipy.align.sucor.sucor`; its</span>
+<span class="sd">            ``num_threads`` also sets the worker processes of the eddy</span>
+<span class="sd">            correction.</span>
+<span class="sd">        uncertainty : bool</span>
+<span class="sd">            Whether to save observability and field-uncertainty maps.</span>
+<span class="sd">        unc_out : tuple of str</span>
+<span class="sd">            Output names of the observability and uncertainty maps.</span>
+<span class="sd">        hdrs : tuple of Nifti1Header</span>
+<span class="sd">            Headers of the PE+ and PE- series, which keep their timing in the</span>
+<span class="sd">            corrected series; both are saved on the PE+ grid.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">data_plus</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">4</span> <span class="ow">or</span> <span class="n">data_minus</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">4</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"eddy needs two 4-D diffusion series."</span><span class="p">)</span>
+        <span class="p">(</span>
+            <span class="n">oplus</span><span class="p">,</span>
+            <span class="n">ominus</span><span class="p">,</span>
+            <span class="n">ofield</span><span class="p">,</span>
+            <span class="n">ojac</span><span class="p">,</span>
+            <span class="n">obvec_plus</span><span class="p">,</span>
+            <span class="n">obvec_minus</span><span class="p">,</span>
+            <span class="n">obval_plus</span><span class="p">,</span>
+            <span class="n">obval_minus</span><span class="p">,</span>
+        <span class="p">)</span> <span class="o">=</span> <span class="n">outputs</span>
+        <span class="n">bvals_plus</span><span class="p">,</span> <span class="n">bvecs_plus</span> <span class="o">=</span> <span class="n">read_bvals_bvecs</span><span class="p">(</span><span class="o">*</span><span class="n">gradient_files</span><span class="p">[:</span><span class="mi">2</span><span class="p">])</span>
+        <span class="n">bvals_minus</span><span class="p">,</span> <span class="n">bvecs_minus</span> <span class="o">=</span> <span class="n">read_bvals_bvecs</span><span class="p">(</span><span class="o">*</span><span class="n">gradient_files</span><span class="p">[</span><span class="mi">2</span><span class="p">:])</span>
+        <span class="n">voxel_size</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">nib</span><span class="o">.</span><span class="n">affines</span><span class="o">.</span><span class="n">voxel_sizes</span><span class="p">(</span><span class="n">affine</span><span class="p">)]</span>
+
+        <span class="n">b0_plus</span><span class="p">,</span> <span class="n">b0_minus</span> <span class="o">=</span> <span class="n">mean_b0_pair</span><span class="p">(</span><span class="n">data_plus</span><span class="p">,</span> <span class="n">data_minus</span><span class="p">,</span> <span class="n">bvals_plus</span><span class="p">,</span> <span class="n">bvals_minus</span><span class="p">)</span>
+        <span class="n">c_plus</span><span class="p">,</span> <span class="n">c_minus</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">info</span> <span class="o">=</span> <span class="n">sucor</span><span class="p">(</span>
+            <span class="n">b0_plus</span><span class="p">,</span>
+            <span class="n">b0_minus</span><span class="p">,</span>
+            <span class="n">voxel_size</span><span class="p">,</span>
+            <span class="n">pe_axis</span><span class="o">=</span><span class="n">pe_axis</span><span class="p">,</span>
+            <span class="n">return_info</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">sucor_kwargs</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">save_nifti</span><span class="p">(</span><span class="n">ofield</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="n">affine</span><span class="p">)</span>
+        <span class="n">save_nifti</span><span class="p">(</span>
+            <span class="n">ojac</span><span class="p">,</span> <span class="n">field_jacobian</span><span class="p">(</span><span class="n">field</span><span class="p">,</span> <span class="n">pe_axis</span><span class="o">=</span><span class="n">pe_axis</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="n">affine</span>
+        <span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Field and Jacobian saved as </span><span class="si">{</span><span class="n">ofield</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">ojac</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_save_uncertainty</span><span class="p">(</span>
+            <span class="n">b0_plus</span><span class="p">,</span>
+            <span class="n">b0_minus</span><span class="p">,</span>
+            <span class="n">voxel_size</span><span class="p">,</span>
+            <span class="n">affine</span><span class="p">,</span>
+            <span class="n">field</span><span class="p">,</span>
+            <span class="n">c_plus</span><span class="p">,</span>
+            <span class="n">c_minus</span><span class="p">,</span>
+            <span class="n">info</span><span class="p">,</span>
+            <span class="n">pe_axis</span><span class="o">=</span><span class="n">pe_axis</span><span class="p">,</span>
+            <span class="n">uncertainty</span><span class="o">=</span><span class="n">uncertainty</span><span class="p">,</span>
+            <span class="n">unc_out</span><span class="o">=</span><span class="n">unc_out</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">sucor_kwargs</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Eddy-current and motion correction, </span><span class="si">{</span><span class="n">eddy_iters</span><span class="si">}</span><span class="s2"> rounds"</span><span class="p">)</span>
+        <span class="n">eddy_plus</span><span class="p">,</span> <span class="n">eddy_minus</span><span class="p">,</span> <span class="n">rot_plus</span><span class="p">,</span> <span class="n">rot_minus</span> <span class="o">=</span> <span class="n">eddy_correct_pair</span><span class="p">(</span>
+            <span class="n">data_plus</span><span class="p">,</span>
+            <span class="n">data_minus</span><span class="p">,</span>
+            <span class="n">bvals_plus</span><span class="p">,</span>
+            <span class="n">bvecs_plus</span><span class="p">,</span>
+            <span class="n">bvals_minus</span><span class="p">,</span>
+            <span class="n">bvecs_minus</span><span class="p">,</span>
+            <span class="n">field</span><span class="p">,</span>
+            <span class="n">pe_axis</span><span class="p">,</span>
+            <span class="n">affine</span><span class="o">=</span><span class="n">affine</span><span class="p">,</span>
+            <span class="n">voxel_size</span><span class="o">=</span><span class="n">voxel_size</span><span class="p">,</span>
+            <span class="n">minus_affine</span><span class="o">=</span><span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"minus_affine"</span><span class="p">),</span>
+            <span class="n">n_iter</span><span class="o">=</span><span class="n">eddy_iters</span><span class="p">,</span>
+            <span class="n">num_processes</span><span class="o">=</span><span class="n">sucor_kwargs</span><span class="p">[</span><span class="s2">"num_threads"</span><span class="p">],</span>
+            <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">save_nifti</span><span class="p">(</span><span class="n">oplus</span><span class="p">,</span> <span class="n">eddy_plus</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">hdr</span><span class="o">=</span><span class="n">hdrs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="c1"># the PE- timing with the PE+ qform and sform, which nibabel would</span>
+        <span class="c1"># otherwise drop when the two differ within the grid tolerance</span>
+        <span class="n">hdr_minus</span> <span class="o">=</span> <span class="n">hdrs</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">hdr_minus</span><span class="o">.</span><span class="n">set_qform</span><span class="p">(</span><span class="o">*</span><span class="n">hdrs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get_qform</span><span class="p">(</span><span class="n">coded</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+        <span class="n">hdr_minus</span><span class="o">.</span><span class="n">set_sform</span><span class="p">(</span><span class="o">*</span><span class="n">hdrs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get_sform</span><span class="p">(</span><span class="n">coded</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+        <span class="n">save_nifti</span><span class="p">(</span><span class="n">ominus</span><span class="p">,</span> <span class="n">eddy_minus</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">hdr</span><span class="o">=</span><span class="n">hdr_minus</span><span class="p">)</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">savetxt</span><span class="p">(</span><span class="n">obvec_plus</span><span class="p">,</span> <span class="n">rot_plus</span><span class="p">)</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">savetxt</span><span class="p">(</span><span class="n">obvec_minus</span><span class="p">,</span> <span class="n">rot_minus</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">src_bval</span><span class="p">,</span> <span class="n">dst_bval</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="p">(</span><span class="n">gradient_files</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">obval_plus</span><span class="p">),</span>
+            <span class="p">(</span><span class="n">gradient_files</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="n">obval_minus</span><span class="p">),</span>
+        <span class="p">):</span>
+            <span class="k">if</span> <span class="n">Path</span><span class="p">(</span><span class="n">src_bval</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="o">!=</span> <span class="n">Path</span><span class="p">(</span><span class="n">dst_bval</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">():</span>
+                <span class="n">shutil</span><span class="o">.</span><span class="n">copyfile</span><span class="p">(</span><span class="n">src_bval</span><span class="p">,</span> <span class="n">dst_bval</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Corrected series saved as </span><span class="si">{</span><span class="n">oplus</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">ominus</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Rotated b-vectors and b-values saved as </span><span class="si">{</span><span class="n">obvec_plus</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">obval_plus</span><span class="si">}</span><span class="s2">, "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">obvec_minus</span><span class="si">}</span><span class="s2">, and </span><span class="si">{</span><span class="n">obval_minus</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span></div>
 
 </pre></div>
 

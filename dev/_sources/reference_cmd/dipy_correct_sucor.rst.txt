@@ -1,0 +1,302 @@
+.. dipy_correct_sucor:
+
+==================
+dipy_correct_sucor
+==================
+
+Synopsis
+--------
+
+Susceptibility distortion correction of opposite phase-encoding EPI.
+
+SUCOR estimates a displacement field along the phase-encoding (PE)
+axis from a pair of EPI volumes acquired with opposite PE polarity and
+corrects the data with a mass-conserving pullback of that field (see
+:func:`dipy.align.sucor.sucor`).
+
+In diffusion MRI, give the two DWI series: the field is estimated from
+volume ``b0_ref`` of the pair, and both series are corrected. In
+functional MRI, give the spin-echo fieldmap pair and ``bold_file``:
+the field is estimated from the fieldmap pair and applied to the BOLD
+series.
+
+Usage
+-----
+
+.. code-block:: bash
+
+    dipy_correct_sucor [OPTIONS] input_files_plus input_files_minus
+
+Input Parameters
+----------------
+
+* ``input_files_plus``
+
+  Path to the PE+ (blip-up) series or fieldmap. This path may
+  contain wildcards to process multiple inputs at once.
+
+* ``input_files_minus``
+
+  Path to the PE- (blip-down) series or fieldmap, one per PE+ input,
+  on the PE+ grid within 0.1 mm, with affines in mm.
+
+General Options
+---------------
+
+* ``--bold_file``
+
+  Path to the fMRI BOLD series to correct, on the fieldmap grid.
+  If given, only the BOLD series is corrected. It is a single file,
+  used with every input pair.
+  (default: None)
+
+* ``--bold_pe_direction``
+
+  Phase-encoding polarity of the fMRI BOLD series, 'plus' (as
+  ``input_files_plus``) or 'minus'. The series is taken to lie in
+  the head pose of the input of that polarity. By default, 'minus'
+  if its sidecar ``PhaseEncodingDirection`` is that of
+  ``input_files_minus`` or opposite that of ``input_files_plus``,
+  else 'plus'.
+  (default: None)
+
+* ``--bold_jacobian``
+
+  If True, keep the Jacobian factor when the BOLD series is
+  resampled, which conserves the signal sum along PE (appropriate
+  for spin-echo BOLD). By default the factor is omitted because
+  gradient-echo signal is not conserved under distortion.
+  (default: False)
+
+* ``--pe_axis``
+
+  Phase-encoding axis of the voxel array (0, 1 or 2). If neither
+  ``pe_axis`` nor ``pe_direction`` is given, the axis is read from
+  the BIDS JSON sidecars of the pair (``PhaseEncodingDirection``,
+  ``PhaseEncodingAxis``) and, without them, from the NIfTI headers
+  (the phase dimension of ``dim_info``). It is an error if none of
+  these gives it.
+  (default: None)
+
+* ``--pe_direction``
+
+  Phase-encoding direction as BIDS writes it in
+  ``PhaseEncodingDirection``: 'i', 'j' or 'k', with or without a
+  trailing '-'. If given, it sets the phase-encoding axis in place
+  of ``pe_axis``.
+  (default: None)
+
+* ``--b0_ref``
+
+  Volume of 4-D inputs used to estimate the field. With
+  ``bvalues_files_plus`` or ``bvalues_files_minus``, the first b0
+  of that series is used if this volume is not a b0.
+  (default: 0)
+
+* ``--estimate_readout``
+
+  Total readout time (s) of the pair the field is estimated from.
+  By default read from the BIDS JSON sidecar of the first input
+  that has one.
+  (default: None)
+
+* ``--apply_readout``
+
+  Total readout time (s) of the data the field is applied to: the
+  BOLD series in fMRI, the two input series otherwise. By default
+  read from the BIDS JSON sidecar of the BOLD series; without a
+  BOLD series it is ``estimate_readout``, because the field then
+  corrects the pair it is estimated from. The field is multiplied
+  by ``apply_readout / estimate_readout``; with neither known it
+  is not rescaled, and with only one known an error is raised.
+  (default: None)
+
+* ``--tau``
+
+  Edge knee of the field regularization, in units of the field
+  noise across PE. Lower gives a sharper, noisier field.
+  (default: 1.5)
+
+* ``--interpolation``
+
+  Interpolation of the correction along PE: 'linear', or 'cubic'
+  (monotone cubic, sharper). Both conserve the signal sum along
+  each PE line.
+  (default: linear)
+
+* ``--skip_refine``
+
+  Skip the refinement of the field on the image intensities
+  (faster, less polished correction).
+  (default: False)
+
+* ``--skip_align_arms``
+
+  Skip the removal of rigid motion between the two acquisitions.
+  (default: False)
+
+* ``--skip_harmonize_gain``
+
+  Skip the removal of the smooth intensity ratio of the two
+  acquisitions.
+  (default: False)
+
+* ``--eddy``
+
+  Diffusion MRI only: also correct eddy currents and the motion of
+  every volume, together with the susceptibility distortion (see
+  :func:`dipy.align.sucor_eddy.eddy_correct_pair`).
+  Needs two 4-D series and their gradient files; sibling ``.bval``
+  and ``.bvec`` files next to the input NIfTIs are discovered
+  automatically unless overridden with ``bvalues_files_*`` /
+  ``bvectors_files_*``. The susceptibility field is then estimated
+  from the mean b0 of each series, and the fully corrected series
+  are written to ``out_plus`` and ``out_minus``, both on the grid of
+  the PE+ series, alongside their rotated b-vectors and b-values.
+  (default: False)
+
+* ``--eddy_iters``
+
+  With ``eddy``: number of rounds in which every volume is predicted
+  from the others and corrected against its prediction.
+  (default: 2)
+
+* ``--bvalues_files_plus``
+
+  Path to the b-values file of ``input_files_plus``. With ``eddy``,
+  auto-discovered next to ``input_files_plus`` if omitted; without
+  ``eddy`` it is used to check ``b0_ref``.
+  (default: None)
+
+* ``--bvectors_files_plus``
+
+  With ``eddy``: path to the b-vectors file of ``input_files_plus``
+  (auto-discovered next to ``input_files_plus`` if omitted).
+  (default: None)
+
+* ``--bvalues_files_minus``
+
+  Path to the b-values file of ``input_files_minus``. With ``eddy``,
+  auto-discovered next to ``input_files_minus`` if omitted; without
+  ``eddy`` it is used to check ``b0_ref``.
+  (default: None)
+
+* ``--bvectors_files_minus``
+
+  With ``eddy``: path to the b-vectors file of ``input_files_minus``
+  (auto-discovered next to ``input_files_minus`` if omitted).
+  (default: None)
+
+* ``--device``
+
+  Where the field refinement runs: 'cpu', 'webgpu' (a GPU, with
+  the wgpu package) or 'auto' (the GPU where one is found).
+  (default: cpu)
+
+* ``--num_threads``
+
+  Number of CPU threads. If None, all usable CPUs. With ``eddy`` it
+  is also the number of worker processes, one volume each.
+  (default: None)
+
+* ``--uncertainty``
+
+  If True, also compute and write per-voxel observability and field
+  uncertainty maps (``out_compression``, ``out_pileup_mask``,
+  ``out_misfit``, ``out_field_sd``) using the default parameters
+  (8 noise-perturbed solves, pile-up threshold 0.85, seed 0).
+  (default: False)
+
+Output Options
+--------------
+
+* ``--out_dir``
+
+  Output directory.
+  (default:  current directory)
+
+* ``--out_plus``
+
+  Name of the corrected PE+ series. Corrected series keep the header
+  (e.g. TR and on-disk data type) of their input.
+  (default: sucor_plus.nii.gz)
+
+* ``--out_minus``
+
+  Name of the corrected PE- series. Without ``eddy``, it stays in the
+  PE- run's frame; with ``eddy``, it is on the PE+ grid.
+  (default: sucor_minus.nii.gz)
+
+* ``--out_bold``
+
+  Name of the corrected BOLD series (fMRI).
+  (default: sucor_bold.nii.gz)
+
+* ``--out_field``
+
+  Name of the displacement field (voxels along PE) applied to the
+  PE+ data, or to the BOLD series.
+  (default: sucor_field.nii.gz)
+
+* ``--out_jacobian``
+
+  Name of the Jacobian map ``1 + du/dx_PE`` (``1 - du/dx_PE`` for a
+  'minus' BOLD series); values <= 0 mark folding.
+  (default: sucor_jacobian.nii.gz)
+
+* ``--out_bvecs_plus``
+
+  With ``eddy``: name of the b-vectors of the PE+ series, rotated by
+  the motion of each volume.
+  (default: sucor_plus.bvec)
+
+* ``--out_bvecs_minus``
+
+  With ``eddy``: name of the rotated b-vectors of the PE- series.
+  (default: sucor_minus.bvec)
+
+* ``--out_bvals_plus``
+
+  With ``eddy``: name of the b-values file matching ``out_plus``.
+  (default: sucor_plus.bval)
+
+* ``--out_bvals_minus``
+
+  With ``eddy``: name of the b-values file matching ``out_minus``.
+  (default: sucor_minus.bval)
+
+* ``--out_compression``
+
+  With ``uncertainty``: name of the one-sided maximum PE compression
+  map of the applied field.
+  (default: sucor_compression.nii.gz)
+
+* ``--out_pileup_mask``
+
+  With ``uncertainty``: name of the binary pile-up mask where
+  compression >= 0.85.
+  (default: sucor_pileup_mask.nii.gz)
+
+* ``--out_misfit``
+
+  With ``uncertainty``: name of the smoothed relative residual
+  between corrected opposite-PE b0 images, in the frame of
+  ``input_files_plus``.
+  (default: sucor_misfit.nii.gz)
+
+* ``--out_field_sd``
+
+  With ``uncertainty``: name of the per-voxel field standard
+  deviation map (voxels), in the frame of ``input_files_plus``.
+  (default: sucor_field_sd.nii.gz)
+
+References
+----------
+
+.. footbibliography::
+
+Jesper L.R. Andersson, Stefan Skare, John Ashburner (2003). How to correct susceptibility distortions in spin-echo echo-planar images: application to diffusion tensor imaging. NeuroImage. https://doi.org/10.1016/S1053-8119(03)00336-7
+
+Hsuan Chang, J. Michael Fitzpatrick (1992). A technique for accurate magnetic resonance imaging in the presence of field inhomogeneities. IEEE Transactions on Medical Imaging. https://doi.org/10.1109/42.158935
+
+Garyfallidis, E., M. Brett, B. Amirbekian, A. Rokem, S. Van Der Walt, M. Descoteaux, and I. Nimmo-Smith. Dipy, a library for the analysis of diffusion MRI data. Frontiers in Neuroinformatics, 1-18, 2014.

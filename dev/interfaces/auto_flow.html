@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Automatic Pipelines &#8212; dipy 1.13.0.dev0+git20261217.a99cdea documentation</title>
+    <title>Automatic Pipelines &#8212; dipy 1.13.0.dev0+git20261217.e602708 documentation</title>
   
   
   
@@ -45,7 +45,7 @@
   
 <link rel="stylesheet" href="../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../_static/documentation_options.js?v=c287c42a"></script>
+    <script src="../_static/documentation_options.js?v=49347456"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -843,6 +843,7 @@ document.write(`
 <li class="toctree-l1"><a class="reference internal" href="data_fetch.html">Downloading DIPY datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="denoise_flow.html">Denoising</a></li>
 <li class="toctree-l1"><a class="reference internal" href="motion_flow.html">Between-Volumes Motion Correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sucor_flow.html">Susceptibility Distortion Correction with Reversed PE (SUCOR)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="gibbs_unringing_flow.html">Gibbs Unringing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="registration_flow.html">Registration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="reconstruction_flow.html">Reconstruction</a></li>
@@ -923,9 +924,11 @@ preprocessing, reconstruction, tracking and bundle segmentation chain.</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">preprocessing</span></code></p></td>
-<td><p>Denoising, Gibbs unringing, motion and bias
-field correction, reslicing, b0 extraction, brain mask:
-the preprocessing of <code class="docutils literal notranslate"><span class="pre">full</span></code></p></td>
+<td><p>Denoising, Gibbs unringing, motion correction,
+susceptibility distortion correction (SUCOR with an
+opposite phase-encoding image, Synb0-SyN with a T1
+image), bias field correction, reslicing, b0
+extraction, brain mask: the preprocessing of <code class="docutils literal notranslate"><span class="pre">full</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dti_only</span></code></p></td>
 <td><p>Denoising, brain mask, DTI fit and tensor metrics</p></td>
@@ -934,7 +937,8 @@ the preprocessing of <code class="docutils literal notranslate"><span class="pre
 <td><p>Denoising, brain mask, DTI and CSD fits, tracking</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">full</span></code></p></td>
-<td><p>Full preprocessing with motion correction, T1
+<td><p>Full preprocessing with motion and susceptibility
+distortion correction, T1
 registration to the b0, DTI and FORCE fits, tracking,
 SLR to an atlas, RecoBundles, bundle labelling, BUAN
 profiles</p></td>
@@ -1058,6 +1062,53 @@ registers the T1 image only when one is given:</p>
 <span class="n">optional</span> <span class="o">=</span> <span class="n">true</span>
 </pre></div>
 </div>
+<p>An optional stage in the middle of a chain can name a <code class="docutils literal notranslate"><span class="pre">fallback</span></code>: what its
+outputs stand for when it is skipped. The stages after it then run on the
+fallback, as if the stage had been left out, and need not be optional. An
+optional stage can also name, with <code class="docutils literal notranslate"><span class="pre">unless</span></code>, <code class="docutils literal notranslate"><span class="pre">[io]</span></code> entries that make it
+unnecessary: it is skipped when all of them have a value.</p>
+<p>This is how <code class="docutils literal notranslate"><span class="pre">preprocessing</span></code> and <code class="docutils literal notranslate"><span class="pre">full</span></code> correct the susceptibility
+distortion. With an image acquired with the opposite phase encoding,
+<code class="docutils literal notranslate"><span class="pre">dipy_correct_sucor</span></code> estimates the field from the pair. Without one,
+<code class="docutils literal notranslate"><span class="pre">dipy_correct_synb0_syn</span></code> estimates it from the T1 image. With neither, the
+motion-corrected data are passed on:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">[[</span><span class="n">pipeline</span><span class="p">]]</span>
+<span class="n">name</span> <span class="o">=</span> <span class="s2">"synb0_correction"</span>
+<span class="n">cli</span> <span class="o">=</span> <span class="s2">"dipy_correct_synb0_syn"</span>
+<span class="n">dwi_files</span> <span class="o">=</span> <span class="s2">"`</span><span class="si">{motion_correction.out_moved}</span><span class="s2">"</span>
+<span class="n">t1_files</span> <span class="o">=</span> <span class="s2">":math:`</span><span class="si">{io.t1w}</span><span class="s2">"</span>
+<span class="n">bvalues_files</span> <span class="o">=</span> <span class="s2">"`</span><span class="si">{io.bvals}</span><span class="s2">"</span>
+<span class="n">pe_direction</span> <span class="o">=</span> <span class="s2">":math:`</span><span class="si">{io.pe_dir}</span><span class="s2">"</span>
+<span class="n">optional</span> <span class="o">=</span> <span class="n">true</span>
+<span class="n">unless</span> <span class="o">=</span> <span class="s2">"`</span><span class="si">{io.dwi_opp_phase}</span><span class="s2">"</span>
+<span class="n">fallback</span> <span class="o">=</span> <span class="p">{</span> <span class="n">out_corrected</span> <span class="o">=</span> <span class="s2">":math:`</span><span class="si">{motion_correction.out_moved}</span><span class="s2">"</span> <span class="p">}</span>
+
+<span class="p">[[</span><span class="n">pipeline</span><span class="p">]]</span>
+<span class="n">name</span> <span class="o">=</span> <span class="s2">"distortion_correction"</span>
+<span class="n">cli</span> <span class="o">=</span> <span class="s2">"dipy_correct_sucor"</span>
+<span class="n">input_files_plus</span> <span class="o">=</span> <span class="s2">"`</span><span class="si">{motion_correction.out_moved}</span><span class="s2">"</span>
+<span class="n">input_files_minus</span> <span class="o">=</span> <span class="s2">":math:`</span><span class="si">{io.dwi_opp_phase}</span><span class="s2">"</span>
+<span class="n">bvalues_files_plus</span> <span class="o">=</span> <span class="s2">"`</span><span class="si">{io.bvals}</span><span class="s2">"</span>
+<span class="n">pe_direction</span> <span class="o">=</span> <span class="s2">":math:`</span><span class="si">{io.pe_dir}</span><span class="s2">"</span>
+<span class="n">optional</span> <span class="o">=</span> <span class="n">true</span>
+<span class="n">fallback</span> <span class="o">=</span> <span class="p">{</span> <span class="n">out_plus</span> <span class="o">=</span> <span class="s2">"`</span><span class="si">{synb0_correction.out_corrected}</span><span class="s2">"</span> <span class="p">}</span>
+
+<span class="p">[[</span><span class="n">pipeline</span><span class="p">]]</span>
+<span class="n">name</span> <span class="o">=</span> <span class="s2">"bias_correction"</span>
+<span class="n">cli</span> <span class="o">=</span> <span class="s2">"dipy_correct_biasfield"</span>
+<span class="n">input_files</span> <span class="o">=</span> <span class="s2">":math:`</span><span class="si">{distortion_correction.out_plus}</span><span class="s2">"</span>
+</pre></div>
+</div>
+<p>Both corrections need the phase-encoding axis, <code class="docutils literal notranslate"><span class="pre">`{io.pe_dir}</span></code>, and are
+skipped without it. With <code class="docutils literal notranslate"><span class="pre">--bids</span></code> it comes from the dataset, with the
+opposite-PE image and the T1 image. Otherwise give the images with
+<code class="docutils literal notranslate"><span class="pre">--dwi_opp_phase_file</span></code> and <code class="docutils literal notranslate"><span class="pre">--t1_file</span></code>; the axis is taken from <code class="docutils literal notranslate"><span class="pre">pe_dir</span></code>
+in the <code class="docutils literal notranslate"><span class="pre">[io]</span></code> section of a configuration file, or else read from the JSON
+sidecar of the DWI file (<code class="docutils literal notranslate"><span class="pre">PhaseEncodingDirection</span></code> or <code class="docutils literal notranslate"><span class="pre">PhaseEncodingAxis</span></code>)
+and, with an opposite-PE image, from that image’s sidecar and the NIfTI
+headers of the two. The b-values tell each correction which volume is a b0:
+the first b0 is used when volume 0 is not one. The opposite-PE image can be a
+single b0 volume and has to be on the grid of the DWI.</p>
 <p>Run it with:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">dipy_auto</span> <span class="n">my_dti</span><span class="o">.</span><span class="n">toml</span> <span class="n">dwi</span><span class="o">.</span><span class="n">nii</span><span class="o">.</span><span class="n">gz</span> <span class="n">dwi</span><span class="o">.</span><span class="n">bval</span> <span class="n">dwi</span><span class="o">.</span><span class="n">bvec</span> <span class="o">--</span><span class="n">out_dir</span> <span class="n">results</span> \
     <span class="o">--</span><span class="n">register_skyline</span>
@@ -1105,9 +1156,9 @@ session level applies to the files below it;</p></li>
 <code class="docutils literal notranslate"><span class="pre">PhaseEncodingDirection</span></code>;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">PhaseEncodingDirection</span></code>, <code class="docutils literal notranslate"><span class="pre">TotalReadoutTime</span></code>, <code class="docutils literal notranslate"><span class="pre">EffectiveEchoSpacing</span></code>,
 <code class="docutils literal notranslate"><span class="pre">EchoTime</span></code> and <code class="docutils literal notranslate"><span class="pre">RepetitionTime</span></code>, which are logged and stored in the
-<code class="docutils literal notranslate"><span class="pre">[io]</span></code> section of the generated configuration as <code class="docutils literal notranslate"><span class="pre">`{io.pe_dir}</span></code>,
-<code class="docutils literal notranslate"><span class="pre">:math:`{io.total_readout_time}</span></code>, <code class="docutils literal notranslate"><span class="pre">`{io.effective_echo_spacing}</span></code>,
-<code class="docutils literal notranslate"><span class="pre">:math:`{io.echo_time}</span></code> and <code class="docutils literal notranslate"><span class="pre">`{io.repetition_time}</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">[io]</span></code> section of the generated configuration as <code class="docutils literal notranslate"><span class="pre">:math:`{io.pe_dir}</span></code>,
+<code class="docutils literal notranslate"><span class="pre">`{io.total_readout_time}</span></code>, <code class="docutils literal notranslate"><span class="pre">:math:`{io.effective_echo_spacing}</span></code>,
+<code class="docutils literal notranslate"><span class="pre">`{io.echo_time}</span></code> and <code class="docutils literal notranslate"><span class="pre">${io.repetition_time}</span></code>.</p></li>
 </ul>
 <p>Everything that was inferred is reported in the log, so a run can be checked
 against what the dataset actually contains.</p>

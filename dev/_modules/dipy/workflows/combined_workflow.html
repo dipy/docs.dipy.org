@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.combined_workflow &#8212; dipy 1.13.0.dev0+git20261217.a99cdea documentation</title>
+    <title>dipy.workflows.combined_workflow &#8212; dipy 1.13.0.dev0+git20261217.e602708 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=c287c42a"></script>
+    <script src="../../../_static/documentation_options.js?v=49347456"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -956,6 +956,7 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.multi_io</span><span class="w"> </span><span class="kn">import</span> <span class="n">_resolve_path_or_pattern</span><span class="p">,</span> <span class="n">connect_output_paths</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.qc</span><span class="w"> </span><span class="kn">import</span> <span class="n">qc_result</span><span class="p">,</span> <span class="n">run_stage_qc</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.stage_isolation</span><span class="w"> </span><span class="kn">import</span> <span class="n">execute_stage_isolated</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_phase_encoding_axis</span><span class="p">,</span> <span class="n">sidecar_metadata</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.workflow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Workflow</span>
 
 <span class="k">try</span><span class="p">:</span>  <span class="c1"># standard module since Python 3.11</span>
@@ -1397,10 +1398,10 @@ document.write(`
             <span class="n">stage_outputs</span><span class="p">[</span><span class="n">stage_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">outputs</span>
             <span class="n">errors</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">_stage_parameter_errors</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="n">stage</span><span class="p">))</span>
         <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">': </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">': </span><span class="si">{</span><span class="n">e</span><span class="si">!s}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">': Failed to introspect CLI '</span><span class="si">{</span><span class="n">cli_name</span><span class="si">}</span><span class="s2">': </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+                <span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">': Failed to introspect CLI '</span><span class="si">{</span><span class="n">cli_name</span><span class="si">}</span><span class="s2">': </span><span class="si">{</span><span class="n">e</span><span class="si">!s}</span><span class="s2">"</span>
             <span class="p">)</span>
 
     <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="n">pipeline_stages</span><span class="p">:</span>
@@ -1436,8 +1437,57 @@ document.write(`
                     <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">available_outputs</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">)</span>
 
+        <span class="k">if</span> <span class="s2">"unless"</span> <span class="ow">in</span> <span class="n">stage</span><span class="p">:</span>
+            <span class="n">unless_refs</span> <span class="o">=</span> <span class="n">_stage_references</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="p">{</span><span class="s2">"unless"</span><span class="p">:</span> <span class="n">stage</span><span class="p">[</span><span class="s2">"unless"</span><span class="p">]})</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">stage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"optional"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+                <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">': 'unless' needs 'optional = true', as "</span>
+                    <span class="s2">"it skips the stage"</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">unless_refs</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">ref</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"io."</span><span class="p">)</span> <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">unless_refs</span><span class="p">):</span>
+                <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">': 'unless' takes references to [io] "</span>
+                    <span class="s1">'entries, such as "$</span><span class="si">{io.dwi_opp_phase}</span><span class="s1">"'</span>
+                <span class="p">)</span>
+
+        <span class="n">fallback</span> <span class="o">=</span> <span class="n">stage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fallback"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">fallback</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">fallback</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">': 'fallback' must be a table"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">stage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"optional"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">': 'fallback' needs 'optional = true', as it "</span>
+                <span class="s2">"only applies when the stage is skipped"</span>
+            <span class="p">)</span>
+        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">fallback</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">stage_outputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">stage_name</span><span class="p">,</span> <span class="p">())))</span>
+        <span class="k">if</span> <span class="n">unknown</span> <span class="ow">and</span> <span class="n">stage_name</span> <span class="ow">in</span> <span class="n">stage_outputs</span><span class="p">:</span>
+            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">': 'fallback' names unknown outputs "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">unknown</span><span class="si">}</span><span class="s2">. Available: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">stage_outputs</span><span class="p">[</span><span class="n">stage_name</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+
     <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">errors</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">errors</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_stage_inputs</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">stage</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The entries of a stage that it reads when it runs.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    stage : dict</span>
+<span class="sd">        Stage configuration from a ``[[pipeline]]`` section.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        ``stage`` without ``unless`` and ``fallback``: a ``fallback`` is read</span>
+<span class="sd">        only when the stage is skipped, so what it refers to does not decide</span>
+<span class="sd">        whether the stage can run.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">stage</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"unless"</span><span class="p">,</span> <span class="s2">"fallback"</span><span class="p">)}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_unset_io_inputs</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">stage</span><span class="p">,</span> <span class="n">io_config</span><span class="p">):</span>
@@ -1453,14 +1503,57 @@ document.write(`
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    list of str</span>
-<span class="sd">        Sorted ``[io]`` keys, excluding the ``out_*`` ones.</span>
+<span class="sd">        Sorted ``[io]`` keys, excluding the ``out_*`` ones. The ``unless``</span>
+<span class="sd">        and ``fallback`` entries are not inputs of the stage.</span>
 <span class="sd">    """</span>
-    <span class="n">refs</span> <span class="o">=</span> <span class="n">_stage_references</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="n">stage</span><span class="p">)</span>
+    <span class="n">refs</span> <span class="o">=</span> <span class="n">_stage_references</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="n">_stage_inputs</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="n">stage</span><span class="p">))</span>
     <span class="n">keys</span> <span class="o">=</span> <span class="p">{</span><span class="n">ref</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">refs</span> <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"io."</span><span class="p">)}</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span>
         <span class="n">key</span>
         <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">key</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"out_"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">(</span><span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_unless_keys</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">stage</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The ``[io]`` keys named by the ``unless`` entry of a stage.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    stage : dict</span>
+<span class="sd">        Stage configuration from a ``[[pipeline]]`` section.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of str</span>
+<span class="sd">        Sorted ``[io]`` keys, empty when the stage has no ``unless``.</span>
+<span class="sd">    """</span>
+    <span class="n">refs</span> <span class="o">=</span> <span class="n">_stage_references</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="p">{</span><span class="s2">"unless"</span><span class="p">:</span> <span class="n">stage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unless"</span><span class="p">)})</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">refs</span> <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"io."</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_reads_without_fallback</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">stage</span><span class="p">,</span> <span class="n">skipped_stage</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Tell whether a stage reads an output a skipped stage has no fallback for.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    stage : dict</span>
+<span class="sd">        Stage configuration from a ``[[pipeline]]`` section.</span>
+<span class="sd">    skipped_stage : dict</span>
+<span class="sd">        Configuration of a skipped optional stage ``stage`` depends on.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    bool</span>
+<span class="sd">        True when a reference of ``stage`` to ``skipped_stage`` names an</span>
+<span class="sd">        output absent from its ``fallback`` table.</span>
+<span class="sd">    """</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">skipped_stage</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">."</span>
+    <span class="n">fallback</span> <span class="o">=</span> <span class="n">skipped_stage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fallback"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">ref</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="p">:]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">fallback</span>
+        <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">_stage_references</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="n">_stage_inputs</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="n">stage</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span>
     <span class="p">)</span>
 
 
@@ -1472,7 +1565,13 @@ document.write(`
 <span class="sd">    A stage marked ``optional = true`` is skipped when an ``[io]`` entry it</span>
 <span class="sd">    references is empty, for instance a T1 registration run without a T1</span>
 <span class="sd">    image. An optional stage reading the outputs of a skipped stage is</span>
-<span class="sd">    skipped too.</span>
+<span class="sd">    skipped too, unless the skipped stage gives a ``fallback`` for every</span>
+<span class="sd">    output read: those outputs then stand for the fallback values, so the</span>
+<span class="sd">    stages after it run as if it had been left out of the pipeline.</span>
+
+<span class="sd">    An optional stage with an ``unless`` entry is also skipped when every</span>
+<span class="sd">    ``[io]`` entry named there has a value. This is how one of two</span>
+<span class="sd">    alternative stages is left out when the inputs of the other are given.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1491,7 +1590,8 @@ document.write(`
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    PipelineError</span>
-<span class="sd">        If a stage that is not optional reads the outputs of a skipped stage.</span>
+<span class="sd">        If a stage that is not optional reads an output of a skipped stage</span>
+<span class="sd">        that has no fallback.</span>
 <span class="sd">    """</span>
     <span class="n">stage_map</span> <span class="o">=</span> <span class="p">{</span><span class="n">stage</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]:</span> <span class="n">stage</span> <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="n">pipeline_stages</span><span class="p">}</span>
     <span class="n">dependencies</span> <span class="o">=</span> <span class="n">build_dependency_graph</span><span class="p">(</span><span class="n">pipeline_stages</span><span class="p">)</span>
@@ -1500,10 +1600,21 @@ document.write(`
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">execution_order</span><span class="p">:</span>
         <span class="n">stage</span> <span class="o">=</span> <span class="n">stage_map</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
         <span class="n">unset</span> <span class="o">=</span> <span class="n">_unset_io_inputs</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="n">stage</span><span class="p">,</span> <span class="n">io_config</span><span class="o">=</span><span class="n">io_config</span><span class="p">)</span>
-        <span class="n">upstream</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">dependencies</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span> <span class="o">&amp;</span> <span class="n">skipped</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
+        <span class="n">upstream</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+            <span class="n">dep</span>
+            <span class="k">for</span> <span class="n">dep</span> <span class="ow">in</span> <span class="n">dependencies</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span> <span class="o">&amp;</span> <span class="n">skipped</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">_reads_without_fallback</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="n">stage</span><span class="p">,</span> <span class="n">skipped_stage</span><span class="o">=</span><span class="n">stage_map</span><span class="p">[</span><span class="n">dep</span><span class="p">])</span>
+        <span class="p">)</span>
+
+        <span class="n">unless</span> <span class="o">=</span> <span class="n">_unless_keys</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="n">stage</span><span class="p">)</span>
+        <span class="n">replaced</span> <span class="o">=</span> <span class="n">unless</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">unless</span>
+        <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">stage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"optional"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">and</span> <span class="n">unset</span><span class="p">:</span>
             <span class="n">skipped</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"no value for </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s1">'io.</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s1">'</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">unset</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">elif</span> <span class="n">stage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"optional"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">and</span> <span class="n">replaced</span><span class="p">:</span>
+            <span class="n">skipped</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"not needed with </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s1">'io.</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s1">'</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">unless</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
         <span class="k">elif</span> <span class="n">upstream</span> <span class="ow">and</span> <span class="n">stage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"optional"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
             <span class="n">skipped</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"needs the skipped stage(s) </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">upstream</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
         <span class="k">elif</span> <span class="n">upstream</span><span class="p">:</span>
@@ -1965,7 +2076,7 @@ document.write(`
 <span class="c1"># that DIPY's OpenMP extensions load in this process.</span>
 <span class="n">_ISOLATED_STAGE_CLIS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">([</span><span class="s2">"dipy_brain_mask"</span><span class="p">])</span>
 
-<span class="n">_STAGE_KEYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">"cli"</span><span class="p">,</span> <span class="s2">"inputs"</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">,</span> <span class="s2">"optional"</span><span class="p">)</span>
+<span class="n">_STAGE_KEYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">"cli"</span><span class="p">,</span> <span class="s2">"inputs"</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">,</span> <span class="s2">"optional"</span><span class="p">,</span> <span class="s2">"fallback"</span><span class="p">,</span> <span class="s2">"unless"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_stage_run_params</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">resolved_config</span><span class="p">):</span>
@@ -2058,7 +2169,7 @@ document.write(`
         <span class="k">else</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_stage_parameters</span><span class="p">(</span>
-                    <span class="n">stage_map</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">resolved_outputs</span><span class="p">,</span> <span class="n">io_config</span>
+                    <span class="n">_stage_inputs</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="n">stage_map</span><span class="p">[</span><span class="n">name</span><span class="p">]),</span> <span class="n">resolved_outputs</span><span class="p">,</span> <span class="n">io_config</span>
                 <span class="p">)</span>
             <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
                 <span class="n">resolved</span> <span class="o">=</span> <span class="n">stage_map</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
@@ -2176,7 +2287,10 @@ document.write(`
 
     <span class="n">workflow_params</span> <span class="o">=</span> <span class="n">_stage_run_params</span><span class="p">(</span>
         <span class="n">resolved_config</span><span class="o">=</span><span class="n">resolve_stage_parameters</span><span class="p">(</span>
-            <span class="n">stage_config</span><span class="p">,</span> <span class="n">resolved_outputs</span><span class="p">,</span> <span class="n">io_config</span><span class="p">,</span> <span class="n">known_stages</span><span class="o">=</span><span class="n">known_stages</span>
+            <span class="n">_stage_inputs</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="n">stage_config</span><span class="p">),</span>
+            <span class="n">resolved_outputs</span><span class="p">,</span>
+            <span class="n">io_config</span><span class="p">,</span>
+            <span class="n">known_stages</span><span class="o">=</span><span class="n">known_stages</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="p">)</span>
 
@@ -2881,7 +2995,10 @@ document.write(`
     <span class="k">try</span><span class="p">:</span>
         <span class="n">params</span> <span class="o">=</span> <span class="n">_stage_run_params</span><span class="p">(</span>
             <span class="n">resolved_config</span><span class="o">=</span><span class="n">resolve_stage_parameters</span><span class="p">(</span>
-                <span class="n">stage_config</span><span class="p">,</span> <span class="n">resolved_outputs</span><span class="p">,</span> <span class="n">io_config</span><span class="p">,</span> <span class="n">known_stages</span><span class="o">=</span><span class="n">known_stages</span>
+                <span class="n">_stage_inputs</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="n">stage_config</span><span class="p">),</span>
+                <span class="n">resolved_outputs</span><span class="p">,</span>
+                <span class="n">io_config</span><span class="p">,</span>
+                <span class="n">known_stages</span><span class="o">=</span><span class="n">known_stages</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
@@ -3132,6 +3249,26 @@ document.write(`
         <span class="n">run_id</span><span class="o">=</span><span class="n">run_id</span><span class="p">,</span>
     <span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">skip_optional</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">stage_name</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Record a skipped optional stage, its fallback standing for its outputs."""</span>
+        <span class="n">fallback</span> <span class="o">=</span> <span class="n">stage_map</span><span class="p">[</span><span class="n">stage_name</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fallback"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">fallback</span><span class="p">:</span>
+            <span class="n">resolved_outputs</span><span class="p">[</span><span class="n">stage_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">resolve_stage_parameters</span><span class="p">(</span>
+                <span class="n">fallback</span><span class="p">,</span> <span class="n">resolved_outputs</span><span class="p">,</span> <span class="n">io_config</span><span class="p">,</span> <span class="n">known_stages</span><span class="o">=</span><span class="n">stage_names</span>
+            <span class="p">)</span>
+        <span class="n">stages_info</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"name"</span><span class="p">:</span> <span class="n">stage_name</span><span class="p">,</span>
+                <span class="s2">"cli"</span><span class="p">:</span> <span class="n">stage_map</span><span class="p">[</span><span class="n">stage_name</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cli"</span><span class="p">),</span>
+                <span class="s2">"duration"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+                <span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                <span class="s2">"outputs"</span><span class="p">:</span> <span class="p">{},</span>
+                <span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"optional"</span><span class="p">,</span>
+                <span class="s2">"reason"</span><span class="p">:</span> <span class="n">optional_skips</span><span class="p">[</span><span class="n">stage_name</span><span class="p">],</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+        <span class="n">write_qc</span><span class="p">(</span><span class="n">record</span><span class="o">=</span><span class="n">stages_info</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+
     <span class="n">stage_state</span> <span class="o">=</span> <span class="n">_load_stage_state</span><span class="p">(</span><span class="n">out_dir</span><span class="o">=</span><span class="n">out_dir</span><span class="p">,</span> <span class="n">stage_names</span><span class="o">=</span><span class="n">stage_names</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">start</span><span class="p">:</span>
@@ -3145,6 +3282,9 @@ document.write(`
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"="</span> <span class="o">*</span> <span class="mi">60</span><span class="p">)</span>
 
             <span class="k">for</span> <span class="n">skipped_stage</span> <span class="ow">in</span> <span class="n">skipped_stages</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">skipped_stage</span> <span class="ow">in</span> <span class="n">optional_skips</span><span class="p">:</span>
+                    <span class="n">skip_optional</span><span class="p">(</span><span class="n">stage_name</span><span class="o">=</span><span class="n">skipped_stage</span><span class="p">)</span>
+                    <span class="k">continue</span>
                 <span class="n">stage_config</span> <span class="o">=</span> <span class="n">stage_map</span><span class="p">[</span><span class="n">skipped_stage</span><span class="p">]</span>
                 <span class="n">record</span> <span class="o">=</span> <span class="n">stage_state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">skipped_stage</span><span class="p">,</span> <span class="p">{})</span>
                 <span class="n">discovered</span> <span class="o">=</span> <span class="n">discover_stage_outputs</span><span class="p">(</span>
@@ -3232,18 +3372,7 @@ document.write(`
         <span class="n">stage_start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
 
         <span class="k">if</span> <span class="n">stage_name</span> <span class="ow">in</span> <span class="n">optional_skips</span><span class="p">:</span>
-            <span class="n">stages_info</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="p">{</span>
-                    <span class="s2">"name"</span><span class="p">:</span> <span class="n">stage_name</span><span class="p">,</span>
-                    <span class="s2">"cli"</span><span class="p">:</span> <span class="n">stage_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cli"</span><span class="p">),</span>
-                    <span class="s2">"duration"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
-                    <span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                    <span class="s2">"outputs"</span><span class="p">:</span> <span class="p">{},</span>
-                    <span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"optional"</span><span class="p">,</span>
-                    <span class="s2">"reason"</span><span class="p">:</span> <span class="n">optional_skips</span><span class="p">[</span><span class="n">stage_name</span><span class="p">],</span>
-                <span class="p">}</span>
-            <span class="p">)</span>
-            <span class="n">write_qc</span><span class="p">(</span><span class="n">record</span><span class="o">=</span><span class="n">stages_info</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+            <span class="n">skip_optional</span><span class="p">(</span><span class="n">stage_name</span><span class="o">=</span><span class="n">stage_name</span><span class="p">)</span>
             <span class="k">continue</span>
 
         <span class="k">if</span> <span class="n">stage_name</span> <span class="ow">in</span> <span class="n">user_mask_stages</span><span class="p">:</span>
@@ -3376,7 +3505,7 @@ document.write(`
                 <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">' outputs: </span><span class="si">{</span><span class="n">outputs</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Pipeline failed at stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">': </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Pipeline failed at stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">': </span><span class="si">{</span><span class="n">e</span><span class="si">!s}</span><span class="s2">"</span><span class="p">)</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
             <span class="n">write_qc</span><span class="p">(</span>
                 <span class="n">record</span><span class="o">=</span><span class="p">{</span>
@@ -3558,6 +3687,51 @@ document.write(`
     <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">io_config</span><span class="p">[</span><span class="s2">"out_dir"</span><span class="p">],</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">io_config</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fill_phase_encoding</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">io_config</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Find the phase encoding of the diffusion file when ``pe_dir`` has no value.</span>
+
+<span class="sd">    Only when an image with the opposite phase encoding or a T1 image is</span>
+<span class="sd">    given: the distortion corrections need the phase-encoding axis, and are</span>
+<span class="sd">    skipped without it. The axis is looked up as ``dipy_correct_sucor`` does:</span>
+<span class="sd">    in the JSON sidecar of the diffusion file, then, with an image of the</span>
+<span class="sd">    opposite phase encoding, in that image's sidecar and in the NIfTI headers</span>
+<span class="sd">    of the two.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    io_config : dict</span>
+<span class="sd">        Values of the ``[io]`` section, modified in place.</span>
+<span class="sd">    """</span>
+    <span class="n">opposite</span> <span class="o">=</span> <span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dwi_opp_phase"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">opposite</span> <span class="ow">or</span> <span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"t1w"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pe_dir"</span><span class="p">):</span>
+        <span class="k">return</span>
+    <span class="n">dwi</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">io_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dwi"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)))</span>
+    <span class="n">metadata</span> <span class="o">=</span> <span class="n">sidecar_metadata</span><span class="p">(</span><span class="n">nifti_path</span><span class="o">=</span><span class="n">dwi</span><span class="p">)</span>
+    <span class="n">pe_dir</span> <span class="o">=</span> <span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PhaseEncodingDirection"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PhaseEncodingAxis"</span><span class="p">)</span>
+    <span class="n">source</span> <span class="o">=</span> <span class="s2">"the JSON sidecar of the DWI"</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">pe_dir</span> <span class="ow">and</span> <span class="n">opposite</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">axis</span><span class="p">,</span> <span class="n">source</span> <span class="o">=</span> <span class="n">resolve_phase_encoding_axis</span><span class="p">(</span>
+                <span class="n">pe_axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">pe_direction</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">nifti_paths</span><span class="o">=</span><span class="p">(</span><span class="n">dwi</span><span class="p">,</span> <span class="n">opposite</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">pe_dir</span> <span class="o">=</span> <span class="s2">"ijk"</span><span class="p">[</span><span class="n">axis</span><span class="p">]</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phase encoding not found: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">pe_dir</span><span class="p">:</span>
+        <span class="n">io_config</span><span class="p">[</span><span class="s2">"pe_dir"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pe_dir</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phase encoding '</span><span class="si">{</span><span class="n">pe_dir</span><span class="si">}</span><span class="s2">', from </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span>
+    <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"The phase-encoding axis is unknown: it is not in the JSON sidecar of "</span>
+        <span class="s2">"the DWI and pe_dir is not set in the [io] section. The susceptibility "</span>
+        <span class="s2">"distortion correction is skipped."</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">opposite</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_write_pipeline_config</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">out_dir</span><span class="p">,</span> <span class="n">timestamp</span><span class="p">,</span> <span class="n">pipeline_name</span><span class="p">):</span>
@@ -4775,6 +4949,7 @@ document.write(`
         <span class="n">log_file_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out_dir</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">timestamp</span><span class="si">}</span><span class="s2">_dipy_auto.log"</span><span class="p">)</span>
         <span class="k">with</span> <span class="n">file_handler</span><span class="p">(</span><span class="n">log_file_path</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="n">logger</span><span class="o">.</span><span class="n">getEffectiveLevel</span><span class="p">()):</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Log file: </span><span class="si">{</span><span class="n">log_file_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">_fill_phase_encoding</span><span class="p">(</span><span class="n">io_config</span><span class="o">=</span><span class="n">io_config</span><span class="p">)</span>
 
             <span class="n">generated_config</span> <span class="o">=</span> <span class="n">config_file</span> <span class="ow">is</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="n">generated_config</span><span class="p">:</span>
@@ -5081,7 +5256,8 @@ document.write(`
                     <span class="s2">"subject"</span><span class="p">:</span> <span class="n">run</span><span class="o">.</span><span class="n">subject</span><span class="p">,</span>
                     <span class="s2">"session"</span><span class="p">:</span> <span class="n">run</span><span class="o">.</span><span class="n">session</span><span class="p">,</span>
                     <span class="s2">"entities"</span><span class="p">:</span> <span class="n">run</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
-                    <span class="s2">"pe_dir"</span><span class="p">:</span> <span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PhaseEncodingDirection"</span><span class="p">),</span>
+                    <span class="s2">"pe_dir"</span><span class="p">:</span> <span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PhaseEncodingDirection"</span><span class="p">)</span>
+                    <span class="ow">or</span> <span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PhaseEncodingAxis"</span><span class="p">),</span>
                     <span class="s2">"total_readout_time"</span><span class="p">:</span> <span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"TotalReadoutTime"</span><span class="p">),</span>
                     <span class="s2">"effective_echo_spacing"</span><span class="p">:</span> <span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"EffectiveEchoSpacing"</span><span class="p">),</span>
                     <span class="s2">"echo_time"</span><span class="p">:</span> <span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"EchoTime"</span><span class="p">),</span>

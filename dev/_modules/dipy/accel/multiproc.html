@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.accel.multiproc &#8212; dipy 1.13.0.dev0+git20261217.a99cdea documentation</title>
+    <title>dipy.accel.multiproc &#8212; dipy 1.13.0.dev0+git20261217.e602708 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=c287c42a"></script>
+    <script src="../../../_static/documentation_options.js?v=49347456"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -889,7 +889,6 @@ document.write(`
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">warnings</span><span class="w"> </span><span class="kn">import</span> <span class="n">warn</span>
 
 
 <div class="viewcode-block" id="determine_num_processes">
@@ -897,12 +896,15 @@ document.write(`
 <span class="k">def</span><span class="w"> </span><span class="nf">determine_num_processes</span><span class="p">(</span><span class="n">num_processes</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Determine the effective number of processes for parallelization.</span>
 
-<span class="sd">    - For ``num_processes = None``, return the number of cores from</span>
-<span class="sd">      ``cpu_count()``.</span>
+<span class="sd">    Uses :func:`get_usable_cpu_affinity` so that CPU affinity limits set by</span>
+<span class="sd">    containers, cgroups, or job schedulers (such as SLURM) are respected.</span>
+
+<span class="sd">    - For ``num_processes = None``, return the number of usable CPU cores.</span>
 <span class="sd">    - For ``num_processes &gt; 0``, return this value.</span>
-<span class="sd">    - For ``num_processes &lt; 0``, return ``cpu_count() + num_processes + 1``, so</span>
-<span class="sd">      ``num_processes = -1`` uses all cores.</span>
-<span class="sd">    - For ``num_processes = 0``, raise a ValueError.</span>
+<span class="sd">    - For ``num_processes &lt; 0``, return the number of usable CPU cores minus</span>
+<span class="sd">      ``abs(num_processes) - 1`` (clamped to at least 1). In particular,</span>
+<span class="sd">      ``num_processes = -1`` uses all usable cores.</span>
+<span class="sd">    - For ``num_processes = 0``, raise a ``ValueError``.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -912,7 +914,18 @@ document.write(`
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    int</span>
-<span class="sd">        Number of processes to use.</span>
+<span class="sd">        Effective number of processes to spawn.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    TypeError</span>
+<span class="sd">        If ``num_processes`` is neither an ``int`` nor ``None``.</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If ``num_processes`` is ``0``.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    get_usable_cpu_affinity : Return the CPU core IDs available to this process.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_processes</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="n">num_processes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"num_processes must be an int or None"</span><span class="p">)</span>
@@ -920,15 +933,11 @@ document.write(`
     <span class="k">if</span> <span class="n">num_processes</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"num_processes cannot be 0"</span><span class="p">)</span>
 
-    <span class="k">try</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">num_processes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">cpu_count</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">num_processes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">get_usable_cpu_affinity</span><span class="p">())</span>
 
-        <span class="k">if</span> <span class="n">num_processes</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">cpu_count</span><span class="p">()</span> <span class="o">+</span> <span class="n">num_processes</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-    <span class="k">except</span> <span class="ne">NotImplementedError</span><span class="p">:</span>
-        <span class="n">warn</span><span class="p">(</span><span class="s2">"Cannot determine number of cores. Using only 1."</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
-        <span class="k">return</span> <span class="mi">1</span>
+    <span class="k">if</span> <span class="n">num_processes</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">get_usable_cpu_affinity</span><span class="p">())</span> <span class="o">+</span> <span class="n">num_processes</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">num_processes</span></div>
 
@@ -947,8 +956,12 @@ document.write(`
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    cpus : set of int</span>
-<span class="sd">        Usable core IDs. Never empty.</span>
+<span class="sd">    set of int</span>
+<span class="sd">        Usable CPU core IDs (never empty).</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    determine_num_processes : Resolve an effective process count.</span>
 <span class="sd">    """</span>
     <span class="c1"># Native Unix/Linux affinity, honours cgroups and taskset.</span>
     <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">os</span><span class="p">,</span> <span class="s2">"sched_getaffinity"</span><span class="p">):</span>

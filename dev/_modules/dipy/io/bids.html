@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.io.bids &#8212; dipy 1.13.0.dev0+git20261217.a99cdea documentation</title>
+    <title>dipy.io.bids &#8212; dipy 1.13.0.dev0+git20261217.e602708 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=c287c42a"></script>
+    <script src="../../../_static/documentation_options.js?v=49347456"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -1334,6 +1334,38 @@ document.write(`
 
 
 
+<span class="n">_NO_LABEL</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_inheritance_entities</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">filename</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Extract BIDS entities before the suffix for sidecar inheritance matching.</span>
+
+<span class="sd">    As bids-validator does, a chunk that is not ``key-label`` (such as</span>
+<span class="sd">    ``rest2`` in ``rest2_bold.json``) is kept as an entity without a label so</span>
+<span class="sd">    that the sidecar applies only to files sharing that chunk.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    filename : str or Path</span>
+<span class="sd">        File name or path whose entities are parsed.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        Mapping from entity key (or non-BIDS chunk) to label (or</span>
+<span class="sd">        ``_NO_LABEL``).</span>
+<span class="sd">    """</span>
+    <span class="n">stem</span> <span class="o">=</span> <span class="n">split_extension</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">filename</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">entities</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">stem</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
+        <span class="n">match</span> <span class="o">=</span> <span class="n">_ENTITY_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
+            <span class="n">entities</span><span class="p">[</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)]</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">entities</span><span class="p">[</span><span class="n">chunk</span><span class="p">]</span> <span class="o">=</span> <span class="n">_NO_LABEL</span>
+    <span class="k">return</span> <span class="n">entities</span>
+
+
 <div class="viewcode-block" id="inherited_files">
 <a class="viewcode-back" href="../../../reference/dipy.io.html#dipy.io.bids.inherited_files">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">inherited_files</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">root</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">suffix</span><span class="p">,</span> <span class="n">extension</span><span class="p">):</span>
@@ -1361,12 +1393,7 @@ document.write(`
 <span class="sd">    """</span>
     <span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">absolute</span><span class="p">()</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">absolute</span><span class="p">()</span>
-    <span class="n">target</span> <span class="o">=</span> <span class="n">parse_entities</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">path</span><span class="p">)</span>
-    <span class="n">target_entities</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="n">key</span><span class="p">:</span> <span class="n">value</span>
-        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">target</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"suffix"</span><span class="p">,</span> <span class="s2">"extension"</span><span class="p">)</span>
-    <span class="p">}</span>
+    <span class="n">target_entities</span> <span class="o">=</span> <span class="n">_inheritance_entities</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">path</span><span class="p">)</span>
 
     <span class="n">matches</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">directory</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">parent</span>
@@ -1381,11 +1408,7 @@ document.write(`
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"extension"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">extension</span><span class="p">:</span>
                 <span class="k">continue</span>
-            <span class="n">entities</span> <span class="o">=</span> <span class="p">{</span>
-                <span class="n">key</span><span class="p">:</span> <span class="n">value</span>
-                <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-                <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"suffix"</span><span class="p">,</span> <span class="s2">"extension"</span><span class="p">)</span>
-            <span class="p">}</span>
+            <span class="n">entities</span> <span class="o">=</span> <span class="n">_inheritance_entities</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">candidate</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">all</span><span class="p">(</span>
                 <span class="n">target_entities</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">==</span> <span class="n">value</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">entities</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
             <span class="p">):</span>
@@ -1427,9 +1450,10 @@ document.write(`
 <span class="k">def</span><span class="w"> </span><span class="nf">read_sidecar</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">root</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Read the JSON metadata that applies to a file.</span>
 
-<span class="sd">    The inheritance chain is merged from the most distant file to the</span>
+<span class="sd">    The BIDS inheritance chain is merged from the most distant file to the</span>
 <span class="sd">    nearest one, so that nearer keys win. Within one directory level, the</span>
-<span class="sd">    file matching the most entities is merged last and wins.</span>
+<span class="sd">    file matching the most entities is merged last and wins. A name that is</span>
+<span class="sd">    not BIDS, such as ``PA_dwi.nii.gz``, reads only its own sidecar.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1444,13 +1468,27 @@ document.write(`
 <span class="sd">        Absolute path of the nearest JSON file, None when there is none.</span>
 <span class="sd">    metadata : dict</span>
 <span class="sd">        Merged metadata, empty when there is no JSON file.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    inherited_files : Return files matching BIDS inheritance for a target path.</span>
+<span class="sd">    phase_encoding_info : Collect acquisition metadata for distortion correction.</span>
 <span class="sd">    """</span>
-    <span class="n">suffix</span> <span class="o">=</span> <span class="n">parse_entities</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"suffix"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-    <span class="n">chain</span> <span class="o">=</span> <span class="n">inherited_files</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span> <span class="n">suffix</span><span class="o">=</span><span class="n">suffix</span><span class="p">,</span> <span class="n">extension</span><span class="o">=</span><span class="s2">".json"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">_NO_LABEL</span> <span class="ow">in</span> <span class="n">_inheritance_entities</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="c1"># unlike bids-validator, so that dwi.json cannot give PA_dwi the</span>
+        <span class="c1"># polarity of dwi; absolute, not resolve: annexed images are symlinks</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">absolute</span><span class="p">()</span>
+        <span class="n">own</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">split_extension</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span>
+        <span class="n">chain</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">own</span><span class="p">)]</span> <span class="k">if</span> <span class="n">own</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">suffix</span> <span class="o">=</span> <span class="n">parse_entities</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"suffix"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="n">chain</span> <span class="o">=</span> <span class="n">inherited_files</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span> <span class="n">suffix</span><span class="o">=</span><span class="n">suffix</span><span class="p">,</span> <span class="n">extension</span><span class="o">=</span><span class="s2">".json"</span><span class="p">)</span>
 
     <span class="n">metadata</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">chain</span><span class="p">):</span>
-        <span class="n">metadata</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">_read_json</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">candidate</span><span class="p">))</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">_read_json</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">candidate</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="n">metadata</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="p">(</span><span class="n">chain</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">chain</span> <span class="k">else</span> <span class="kc">None</span><span class="p">),</span> <span class="n">metadata</span></div>
 
@@ -1678,6 +1716,14 @@ document.write(`
     <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">:</span>
         <span class="n">_</span><span class="p">,</span> <span class="n">metadata</span> <span class="o">=</span> <span class="n">read_sidecar</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">candidate</span><span class="p">)</span>
         <span class="n">intended</span> <span class="o">=</span> <span class="n">_intended_for_paths</span><span class="p">(</span><span class="n">metadata</span><span class="o">=</span><span class="n">metadata</span><span class="p">)</span>
+        <span class="c1"># IntendedFor also names same-polarity fieldmaps: skip a known mismatch,</span>
+        <span class="c1"># judged by the sidecars, else by dir- labels both in OPPOSITE_PE</span>
+        <span class="n">fmap_pe</span> <span class="o">=</span> <span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PhaseEncodingDirection"</span><span class="p">)</span>
+        <span class="n">known</span> <span class="o">=</span> <span class="p">(</span><span class="n">dwi_pe</span><span class="p">,</span> <span class="n">fmap_pe</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">set</span><span class="p">(</span><span class="n">known</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">OPPOSITE_PE</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="n">known</span> <span class="o">=</span> <span class="p">(</span><span class="n">dwi_dir</span><span class="p">,</span> <span class="n">parse_entities</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">candidate</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dir"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">known</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">OPPOSITE_PE</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="ow">and</span> <span class="n">known</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">OPPOSITE_PE</span><span class="p">[</span><span class="n">known</span><span class="p">[</span><span class="mi">0</span><span class="p">]]:</span>
+            <span class="k">continue</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
             <span class="n">entry</span> <span class="ow">in</span> <span class="p">(</span><span class="n">dwi_relative</span><span class="p">,</span> <span class="n">dwi_subject_relative</span><span class="p">)</span>
             <span class="ow">or</span> <span class="n">entry</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">dwi_relative</span><span class="p">)</span>
@@ -1732,10 +1778,51 @@ document.write(`
 
 
 
+<div class="viewcode-block" id="phase_encoding_axis">
+<a class="viewcode-back" href="../../../reference/dipy.io.html#dipy.io.bids.phase_encoding_axis">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">phase_encoding_axis</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">direction</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return the voxel axis index of a BIDS ``PhaseEncodingDirection``.</span>
+
+<span class="sd">    Parses a BIDS phase-encoding direction string and maps ``'i'``, ``'j'``,</span>
+<span class="sd">    or ``'k'`` (with an optional trailing ``'-'``) to its 0-based voxel axis.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    direction : str</span>
+<span class="sd">        'i', 'j' or 'k', or one of them followed by a single '-'.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    int</span>
+<span class="sd">        0, 1 or 2. The polarity, which the trailing '-' gives, is dropped.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If ``direction`` is not a BIDS phase-encoding direction.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    phase_encoding_info : Collect acquisition metadata for distortion correction.</span>
+<span class="sd">    """</span>
+    <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"([ijk])-?"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">direction</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+    <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"The phase-encoding direction must be 'i', 'j' or 'k', optionally "</span>
+            <span class="sa">f</span><span class="s2">"followed by one '-', not </span><span class="si">{</span><span class="n">direction</span><span class="si">!r}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="s2">"ijk"</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span></div>
+
+
+
 <div class="viewcode-block" id="phase_encoding_info">
 <a class="viewcode-back" href="../../../reference/dipy.io.html#dipy.io.bids.phase_encoding_info">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">phase_encoding_info</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">run</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Collect the acquisition metadata a distortion correction would need.</span>
+
+<span class="sd">    Extracts keys listed in ``METADATA_KEYS`` from ``run.metadata`` and logs</span>
+<span class="sd">    warnings if an opposite-PE fieldmap is present without required sidecar</span>
+<span class="sd">    fields.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1746,6 +1833,11 @@ document.write(`
 <span class="sd">    -------</span>
 <span class="sd">    dict</span>
 <span class="sd">        The subset of ``METADATA_KEYS`` present in the run metadata.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    phase_encoding_axis : Map a BIDS ``PhaseEncodingDirection`` to an axis index.</span>
+<span class="sd">    read_sidecar : Read merged BIDS JSON metadata for a file.</span>
 <span class="sd">    """</span>
     <span class="n">info</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">run</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">METADATA_KEYS</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">run</span><span class="o">.</span><span class="n">metadata</span><span class="p">}</span>
 

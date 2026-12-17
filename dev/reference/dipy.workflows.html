@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>workflows &#8212; dipy 1.13.0.dev0+git20261217.a99cdea documentation</title>
+    <title>workflows &#8212; dipy 1.13.0.dev0+git20261217.e602708 documentation</title>
   
   
   
@@ -45,7 +45,7 @@
   
 <link rel="stylesheet" href="../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../_static/documentation_options.js?v=c287c42a"></script>
+    <script src="../_static/documentation_options.js?v=49347456"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -947,7 +947,10 @@ document.write(`
 <tr class="row-odd"><td><p><a class="reference internal" href="#dipy.workflows.align.BundleWarpFlow" title="dipy.workflows.align.BundleWarpFlow"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BundleWarpFlow</span></code></a>(*[, output_strategy, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#dipy.workflows.align.check_dimensions" title="dipy.workflows.align.check_dimensions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_dimensions</span></code></a>(static, moving)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.workflows.align.SUCORFlow" title="dipy.workflows.align.SUCORFlow"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SUCORFlow</span></code></a>(*[, output_strategy, mix_names, ...])</p></td>
+<td><p>Workflow for SUCOR susceptibility and eddy-current distortion correction.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.workflows.align.check_dimensions" title="dipy.workflows.align.check_dimensions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_dimensions</span></code></a>(static, moving)</p></td>
 <td><p>Check the dimensions of the input images.</p></td>
 </tr>
 </tbody>
@@ -1670,8 +1673,20 @@ specification with [[pipeline]] sections and automatic DAG-based wiring.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#dipy.workflows.utils.handle_vol_idx" title="dipy.workflows.utils.handle_vol_idx"><code class="xref py py-obj docutils literal notranslate"><span class="pre">handle_vol_idx</span></code></a>(vol_idx)</p></td>
 <td><p>Handle user input for volume index.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#dipy.workflows.utils.load_mask" title="dipy.workflows.utils.load_mask"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_mask</span></code></a>(mask_files, *, idx, data)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.workflows.utils.handle_b0_idx" title="dipy.workflows.utils.handle_b0_idx"><code class="xref py py-obj docutils literal notranslate"><span class="pre">handle_b0_idx</span></code></a>(b0_idx, bvals_file, *[, ...])</p></td>
+<td><p>Validate that a volume index is a b0, falling back to the first b0.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.workflows.utils.load_mask" title="dipy.workflows.utils.load_mask"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_mask</span></code></a>(mask_files, *, idx, data)</p></td>
 <td><p>Load the mask of one input volume.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.workflows.utils.sidecar_metadata" title="dipy.workflows.utils.sidecar_metadata"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sidecar_metadata</span></code></a>(*, nifti_path)</p></td>
+<td><p>Read JSON sidecar metadata for a NIfTI image in its parent folder.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.workflows.utils.sidecar_pe_axis" title="dipy.workflows.utils.sidecar_pe_axis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sidecar_pe_axis</span></code></a>(*, nifti_path)</p></td>
+<td><p>Read the phase-encoding axis from the BIDS JSON sidecar of a NIfTI file.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.workflows.utils.resolve_phase_encoding_axis" title="dipy.workflows.utils.resolve_phase_encoding_axis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_phase_encoding_axis</span></code></a>(*, pe_axis, ...)</p></td>
+<td><p>Resolve the phase-encoding axis of an opposite-PE pair and its source.</p></td>
 </tr>
 </tbody>
 </table>
@@ -2424,6 +2439,248 @@ bundles.</p>
 </dd></dl>
 
 </section>
+<section id="sucorflow">
+<h3><a class="reference internal" href="#dipy.workflows.align.SUCORFlow" title="dipy.workflows.align.SUCORFlow"><code class="xref py py-class docutils literal notranslate"><span class="pre">SUCORFlow</span></code></a><a class="headerlink" href="#sucorflow" title="Link to this heading">#</a></h3>
+<dl class="py class">
+<dt class="sig sig-object py" id="dipy.workflows.align.SUCORFlow">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">dipy.workflows.align.</span></span><span class="sig-name descname"><span class="pre">SUCORFlow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'absolute'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mix_names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">force</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/workflows/align.html#SUCORFlow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.workflows.align.SUCORFlow" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#dipy.workflows.workflow.Workflow" title="dipy.workflows.workflow.Workflow"><code class="xref py py-class docutils literal notranslate"><span class="pre">Workflow</span></code></a></p>
+<p>Workflow for SUCOR susceptibility and eddy-current distortion correction.</p>
+<p>Wraps <a class="reference internal" href="dipy.align.html#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor()</span></code></a> and
+<a class="reference internal" href="dipy.align.html#dipy.align.sucor_eddy.eddy_correct_pair" title="dipy.align.sucor_eddy.eddy_correct_pair"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.align.sucor_eddy.eddy_correct_pair()</span></code></a> for CLI execution via
+<code class="docutils literal notranslate"><span class="pre">dipy_correct_sucor</span></code>.</p>
+<p class="rubric">Methods</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_io_iterator</span></code>()</p></td>
+<td><p>Create an iterator for IO.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dipy.workflows.align.SUCORFlow.get_short_name" title="dipy.workflows.align.SUCORFlow.get_short_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_short_name</span></code></a>()</p></td>
+<td><p>Return the short workflow identifier.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_sub_runs</span></code>()</p></td>
+<td><p>Return No sub runs since this is a simple workflow.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">manage_output_overwrite</span></code>()</p></td>
+<td><p>Check if a file will be overwritten upon processing the inputs.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dipy.workflows.align.SUCORFlow.run" title="dipy.workflows.align.SUCORFlow.run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run</span></code></a>(input_files_plus, input_files_minus, *)</p></td>
+<td><p>Susceptibility distortion correction of opposite phase-encoding EPI.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_flat_outputs</span></code>(new_flat_outputs, io_it)</p></td>
+<td><p>Update the flat outputs with new values.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="dipy.align.html#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor</span></code></a></dt><dd><p>Core susceptibility distortion correction.</p>
+</dd>
+<dt><a class="reference internal" href="dipy.align.html#dipy.align.sucor_eddy.eddy_correct_pair" title="dipy.align.sucor_eddy.eddy_correct_pair"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dipy.align.sucor_eddy.eddy_correct_pair</span></code></a></dt><dd><p>Paired eddy and motion correction.</p>
+</dd>
+</dl>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="dipy.workflows.align.SUCORFlow.get_short_name">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">get_short_name</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/workflows/align.html#SUCORFlow.get_short_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.workflows.align.SUCORFlow.get_short_name" title="Link to this definition">#</a></dt>
+<dd><p>Return the short workflow identifier.</p>
+<p>Used by DIPY’s workflow runner to construct default output names.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>str</dt><dd><p>Short name <code class="docutils literal notranslate"><span class="pre">'sucor'</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.workflows.align.SUCORFlow.run" title="dipy.workflows.align.SUCORFlow.run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SUCORFlow.run</span></code></a></dt><dd><p>Execute the SUCOR workflow.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="dipy.workflows.align.SUCORFlow.run">
+<span class="sig-name descname"><span class="pre">run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">input_files_plus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">input_files_minus</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">bold_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bold_pe_direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bold_jacobian</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b0_ref</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">estimate_readout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply_readout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tau</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interpolation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'linear'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_refine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_align_arms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_harmonize_gain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eddy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eddy_iters</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvalues_files_plus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvectors_files_plus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvalues_files_minus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvectors_files_minus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'cpu'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_threads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">uncertainty</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_plus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_plus.nii.gz'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_minus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_minus.nii.gz'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_bold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_bold.nii.gz'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_field</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_field.nii.gz'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_jacobian</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_jacobian.nii.gz'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_bvecs_plus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_plus.bvec'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_bvecs_minus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_minus.bvec'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_bvals_plus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_plus.bval'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_bvals_minus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_minus.bval'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_compression</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_compression.nii.gz'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_pileup_mask</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_pileup_mask.nii.gz'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_misfit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_misfit.nii.gz'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_field_sd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sucor_field_sd.nii.gz'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/workflows/align.html#SUCORFlow.run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.workflows.align.SUCORFlow.run" title="Link to this definition">#</a></dt>
+<dd><p>Susceptibility distortion correction of opposite phase-encoding EPI.</p>
+<p>SUCOR estimates a displacement field along the phase-encoding (PE)
+axis from a pair of EPI volumes acquired with opposite PE polarity and
+corrects the data with a mass-conserving pullback of that field (see
+<a class="reference internal" href="dipy.align.html#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor()</span></code></a>).</p>
+<p>In diffusion MRI, give the two DWI series: the field is estimated from
+volume <code class="docutils literal notranslate"><span class="pre">b0_ref</span></code> of the pair, and both series are corrected. In
+functional MRI, give the spin-echo fieldmap pair and <code class="docutils literal notranslate"><span class="pre">bold_file</span></code>:
+the field is estimated from the fieldmap pair and applied to the BOLD
+series.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>input_files_plus</strong><span class="classifier">str or Path</span></dt><dd><p>Path to the PE+ (blip-up) series or fieldmap. This path may
+contain wildcards to process multiple inputs at once.</p>
+</dd>
+<dt><strong>input_files_minus</strong><span class="classifier">str or Path</span></dt><dd><p>Path to the PE- (blip-down) series or fieldmap, one per PE+ input,
+on the PE+ grid within 0.1 mm, with affines in mm.</p>
+</dd>
+<dt><strong>bold_file</strong><span class="classifier">str or Path, optional</span></dt><dd><p>Path to the fMRI BOLD series to correct, on the fieldmap grid.
+If given, only the BOLD series is corrected. It is a single file,
+used with every input pair.</p>
+</dd>
+<dt><strong>bold_pe_direction</strong><span class="classifier">str, optional</span></dt><dd><p>Phase-encoding polarity of the fMRI BOLD series, ‘plus’ (as
+<code class="docutils literal notranslate"><span class="pre">input_files_plus</span></code>) or ‘minus’. The series is taken to lie in
+the head pose of the input of that polarity. By default, ‘minus’
+if its sidecar <code class="docutils literal notranslate"><span class="pre">PhaseEncodingDirection</span></code> is that of
+<code class="docutils literal notranslate"><span class="pre">input_files_minus</span></code> or opposite that of <code class="docutils literal notranslate"><span class="pre">input_files_plus</span></code>,
+else ‘plus’.</p>
+</dd>
+<dt><strong>bold_jacobian</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, keep the Jacobian factor when the BOLD series is
+resampled, which conserves the signal sum along PE (appropriate
+for spin-echo BOLD). By default the factor is omitted because
+gradient-echo signal is not conserved under distortion.</p>
+</dd>
+<dt><strong>pe_axis</strong><span class="classifier">int, optional</span></dt><dd><p>Phase-encoding axis of the voxel array (0, 1 or 2). If neither
+<code class="docutils literal notranslate"><span class="pre">pe_axis</span></code> nor <code class="docutils literal notranslate"><span class="pre">pe_direction</span></code> is given, the axis is read from
+the BIDS JSON sidecars of the pair (<code class="docutils literal notranslate"><span class="pre">PhaseEncodingDirection</span></code>,
+<code class="docutils literal notranslate"><span class="pre">PhaseEncodingAxis</span></code>) and, without them, from the NIfTI headers
+(the phase dimension of <code class="docutils literal notranslate"><span class="pre">dim_info</span></code>). It is an error if none of
+these gives it.</p>
+</dd>
+<dt><strong>pe_direction</strong><span class="classifier">str, optional</span></dt><dd><p>Phase-encoding direction as BIDS writes it in
+<code class="docutils literal notranslate"><span class="pre">PhaseEncodingDirection</span></code>: ‘i’, ‘j’ or ‘k’, with or without a
+trailing ‘-’. If given, it sets the phase-encoding axis in place
+of <code class="docutils literal notranslate"><span class="pre">pe_axis</span></code>.</p>
+</dd>
+<dt><strong>b0_ref</strong><span class="classifier">int, optional</span></dt><dd><p>Volume of 4-D inputs used to estimate the field. With
+<code class="docutils literal notranslate"><span class="pre">bvalues_files_plus</span></code> or <code class="docutils literal notranslate"><span class="pre">bvalues_files_minus</span></code>, the first b0
+of that series is used if this volume is not a b0.</p>
+</dd>
+<dt><strong>estimate_readout</strong><span class="classifier">float, optional</span></dt><dd><p>Total readout time (s) of the pair the field is estimated from.
+By default read from the BIDS JSON sidecar of the first input
+that has one.</p>
+</dd>
+<dt><strong>apply_readout</strong><span class="classifier">float, optional</span></dt><dd><p>Total readout time (s) of the data the field is applied to: the
+BOLD series in fMRI, the two input series otherwise. By default
+read from the BIDS JSON sidecar of the BOLD series; without a
+BOLD series it is <code class="docutils literal notranslate"><span class="pre">estimate_readout</span></code>, because the field then
+corrects the pair it is estimated from. The field is multiplied
+by <code class="docutils literal notranslate"><span class="pre">apply_readout</span> <span class="pre">/</span> <span class="pre">estimate_readout</span></code>; with neither known it
+is not rescaled, and with only one known an error is raised.</p>
+</dd>
+<dt><strong>tau</strong><span class="classifier">float, optional</span></dt><dd><p>Edge knee of the field regularization, in units of the field
+noise across PE. Lower gives a sharper, noisier field.</p>
+</dd>
+<dt><strong>interpolation</strong><span class="classifier">str, optional</span></dt><dd><p>Interpolation of the correction along PE: ‘linear’, or ‘cubic’
+(monotone cubic, sharper). Both conserve the signal sum along
+each PE line.</p>
+</dd>
+<dt><strong>skip_refine</strong><span class="classifier">bool, optional</span></dt><dd><p>Skip the refinement of the field on the image intensities
+(faster, less polished correction).</p>
+</dd>
+<dt><strong>skip_align_arms</strong><span class="classifier">bool, optional</span></dt><dd><p>Skip the removal of rigid motion between the two acquisitions.</p>
+</dd>
+<dt><strong>skip_harmonize_gain</strong><span class="classifier">bool, optional</span></dt><dd><p>Skip the removal of the smooth intensity ratio of the two
+acquisitions.</p>
+</dd>
+<dt><strong>eddy</strong><span class="classifier">bool, optional</span></dt><dd><p>Diffusion MRI only: also correct eddy currents and the motion of
+every volume, together with the susceptibility distortion (see
+<a class="reference internal" href="dipy.align.html#dipy.align.sucor_eddy.eddy_correct_pair" title="dipy.align.sucor_eddy.eddy_correct_pair"><code class="xref py py-func docutils literal notranslate"><span class="pre">dipy.align.sucor_eddy.eddy_correct_pair()</span></code></a>).
+Needs two 4-D series and their gradient files; sibling <code class="docutils literal notranslate"><span class="pre">.bval</span></code>
+and <code class="docutils literal notranslate"><span class="pre">.bvec</span></code> files next to the input NIfTIs are discovered
+automatically unless overridden with <code class="docutils literal notranslate"><span class="pre">bvalues_files_*</span></code> /
+<code class="docutils literal notranslate"><span class="pre">bvectors_files_*</span></code>. The susceptibility field is then estimated
+from the mean b0 of each series, and the fully corrected series
+are written to <code class="docutils literal notranslate"><span class="pre">out_plus</span></code> and <code class="docutils literal notranslate"><span class="pre">out_minus</span></code>, both on the grid of
+the PE+ series, alongside their rotated b-vectors and b-values.</p>
+</dd>
+<dt><strong>eddy_iters</strong><span class="classifier">int, optional</span></dt><dd><p>With <code class="docutils literal notranslate"><span class="pre">eddy</span></code>: number of rounds in which every volume is predicted
+from the others and corrected against its prediction.</p>
+</dd>
+<dt><strong>bvalues_files_plus</strong><span class="classifier">str or Path, optional</span></dt><dd><p>Path to the b-values file of <code class="docutils literal notranslate"><span class="pre">input_files_plus</span></code>. With <code class="docutils literal notranslate"><span class="pre">eddy</span></code>,
+auto-discovered next to <code class="docutils literal notranslate"><span class="pre">input_files_plus</span></code> if omitted; without
+<code class="docutils literal notranslate"><span class="pre">eddy</span></code> it is used to check <code class="docutils literal notranslate"><span class="pre">b0_ref</span></code>.</p>
+</dd>
+<dt><strong>bvectors_files_plus</strong><span class="classifier">str or Path, optional</span></dt><dd><p>With <code class="docutils literal notranslate"><span class="pre">eddy</span></code>: path to the b-vectors file of <code class="docutils literal notranslate"><span class="pre">input_files_plus</span></code>
+(auto-discovered next to <code class="docutils literal notranslate"><span class="pre">input_files_plus</span></code> if omitted).</p>
+</dd>
+<dt><strong>bvalues_files_minus</strong><span class="classifier">str or Path, optional</span></dt><dd><p>Path to the b-values file of <code class="docutils literal notranslate"><span class="pre">input_files_minus</span></code>. With <code class="docutils literal notranslate"><span class="pre">eddy</span></code>,
+auto-discovered next to <code class="docutils literal notranslate"><span class="pre">input_files_minus</span></code> if omitted; without
+<code class="docutils literal notranslate"><span class="pre">eddy</span></code> it is used to check <code class="docutils literal notranslate"><span class="pre">b0_ref</span></code>.</p>
+</dd>
+<dt><strong>bvectors_files_minus</strong><span class="classifier">str or Path, optional</span></dt><dd><p>With <code class="docutils literal notranslate"><span class="pre">eddy</span></code>: path to the b-vectors file of <code class="docutils literal notranslate"><span class="pre">input_files_minus</span></code>
+(auto-discovered next to <code class="docutils literal notranslate"><span class="pre">input_files_minus</span></code> if omitted).</p>
+</dd>
+<dt><strong>device</strong><span class="classifier">str, optional</span></dt><dd><p>Where the field refinement runs: ‘cpu’, ‘webgpu’ (a GPU, with
+the wgpu package) or ‘auto’ (the GPU where one is found).</p>
+</dd>
+<dt><strong>num_threads</strong><span class="classifier">int, optional</span></dt><dd><p>Number of CPU threads. If None, all usable CPUs. With <code class="docutils literal notranslate"><span class="pre">eddy</span></code> it
+is also the number of worker processes, one volume each.</p>
+</dd>
+<dt><strong>uncertainty</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, also compute and write per-voxel observability and field
+uncertainty maps (<code class="docutils literal notranslate"><span class="pre">out_compression</span></code>, <code class="docutils literal notranslate"><span class="pre">out_pileup_mask</span></code>,
+<code class="docutils literal notranslate"><span class="pre">out_misfit</span></code>, <code class="docutils literal notranslate"><span class="pre">out_field_sd</span></code>) using the default parameters
+(8 noise-perturbed solves, pile-up threshold 0.85, seed 0).</p>
+</dd>
+<dt><strong>out_dir</strong><span class="classifier">str or Path, optional</span></dt><dd><p>Output directory.</p>
+</dd>
+<dt><strong>out_plus</strong><span class="classifier">str, optional</span></dt><dd><p>Name of the corrected PE+ series. Corrected series keep the header
+(e.g. TR and on-disk data type) of their input.</p>
+</dd>
+<dt><strong>out_minus</strong><span class="classifier">str, optional</span></dt><dd><p>Name of the corrected PE- series. Without <code class="docutils literal notranslate"><span class="pre">eddy</span></code>, it stays in the
+PE- run’s frame; with <code class="docutils literal notranslate"><span class="pre">eddy</span></code>, it is on the PE+ grid.</p>
+</dd>
+<dt><strong>out_bold</strong><span class="classifier">str, optional</span></dt><dd><p>Name of the corrected BOLD series (fMRI).</p>
+</dd>
+<dt><strong>out_field</strong><span class="classifier">str, optional</span></dt><dd><p>Name of the displacement field (voxels along PE) applied to the
+PE+ data, or to the BOLD series.</p>
+</dd>
+<dt><strong>out_jacobian</strong><span class="classifier">str, optional</span></dt><dd><p>Name of the Jacobian map <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">+</span> <span class="pre">du/dx_PE</span></code> (<code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">-</span> <span class="pre">du/dx_PE</span></code> for a
+‘minus’ BOLD series); values &lt;= 0 mark folding.</p>
+</dd>
+<dt><strong>out_bvecs_plus</strong><span class="classifier">str, optional</span></dt><dd><p>With <code class="docutils literal notranslate"><span class="pre">eddy</span></code>: name of the b-vectors of the PE+ series, rotated by
+the motion of each volume.</p>
+</dd>
+<dt><strong>out_bvecs_minus</strong><span class="classifier">str, optional</span></dt><dd><p>With <code class="docutils literal notranslate"><span class="pre">eddy</span></code>: name of the rotated b-vectors of the PE- series.</p>
+</dd>
+<dt><strong>out_bvals_plus</strong><span class="classifier">str, optional</span></dt><dd><p>With <code class="docutils literal notranslate"><span class="pre">eddy</span></code>: name of the b-values file matching <code class="docutils literal notranslate"><span class="pre">out_plus</span></code>.</p>
+</dd>
+<dt><strong>out_bvals_minus</strong><span class="classifier">str, optional</span></dt><dd><p>With <code class="docutils literal notranslate"><span class="pre">eddy</span></code>: name of the b-values file matching <code class="docutils literal notranslate"><span class="pre">out_minus</span></code>.</p>
+</dd>
+<dt><strong>out_compression</strong><span class="classifier">str, optional</span></dt><dd><p>With <code class="docutils literal notranslate"><span class="pre">uncertainty</span></code>: name of the one-sided maximum PE compression
+map of the applied field.</p>
+</dd>
+<dt><strong>out_pileup_mask</strong><span class="classifier">str, optional</span></dt><dd><p>With <code class="docutils literal notranslate"><span class="pre">uncertainty</span></code>: name of the binary pile-up mask where
+compression &gt;= 0.85.</p>
+</dd>
+<dt><strong>out_misfit</strong><span class="classifier">str, optional</span></dt><dd><p>With <code class="docutils literal notranslate"><span class="pre">uncertainty</span></code>: name of the smoothed relative residual
+between corrected opposite-PE b0 images, in the frame of
+<code class="docutils literal notranslate"><span class="pre">input_files_plus</span></code>.</p>
+</dd>
+<dt><strong>out_field_sd</strong><span class="classifier">str, optional</span></dt><dd><p>With <code class="docutils literal notranslate"><span class="pre">uncertainty</span></code>: name of the per-voxel field standard
+deviation map (voxels), in the frame of <code class="docutils literal notranslate"><span class="pre">input_files_plus</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="dipy.align.html#dipy.align.sucor.sucor" title="dipy.align.sucor.sucor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor</span></code></a></dt><dd><p>Core susceptibility distortion correction.</p>
+</dd>
+<dt><a class="reference internal" href="dipy.align.html#dipy.align.sucor.sucor_bold" title="dipy.align.sucor.sucor_bold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dipy.align.sucor.sucor_bold</span></code></a></dt><dd><p>Direct fMRI BOLD susceptibility correction.</p>
+</dd>
+<dt><a class="reference internal" href="dipy.align.html#dipy.align.sucor_eddy.eddy_correct_pair" title="dipy.align.sucor_eddy.eddy_correct_pair"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dipy.align.sucor_eddy.eddy_correct_pair</span></code></a></dt><dd><p>Paired eddy and motion correction.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</dd></dl>
+
+</section>
 <section id="check-dimensions">
 <h3>check_dimensions<a class="headerlink" href="#check-dimensions" title="Link to this heading">#</a></h3>
 <dl class="py function">
@@ -2980,7 +3237,12 @@ existing outputs of other stages.</p>
 <p>A stage marked <code class="docutils literal notranslate"><span class="pre">optional</span> <span class="pre">=</span> <span class="pre">true</span></code> is skipped when an <code class="docutils literal notranslate"><span class="pre">[io]</span></code> entry it
 references is empty, for instance a T1 registration run without a T1
 image. An optional stage reading the outputs of a skipped stage is
-skipped too.</p>
+skipped too, unless the skipped stage gives a <code class="docutils literal notranslate"><span class="pre">fallback</span></code> for every
+output read: those outputs then stand for the fallback values, so the
+stages after it run as if it had been left out of the pipeline.</p>
+<p>An optional stage with an <code class="docutils literal notranslate"><span class="pre">unless</span></code> entry is also skipped when every
+<code class="docutils literal notranslate"><span class="pre">[io]</span></code> entry named there has a value. This is how one of two
+alternative stages is left out when the inputs of the other are given.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -3000,7 +3262,8 @@ skipped too.</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>PipelineError</dt><dd><p>If a stage that is not optional reads the outputs of a skipped stage.</p>
+<dt>PipelineError</dt><dd><p>If a stage that is not optional reads an output of a skipped stage
+that has no fallback.</p>
 </dd>
 </dl>
 </dd>
@@ -6498,7 +6761,7 @@ something shorter and easier to write on commandline.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="dipy.workflows.nn.Synb0SynFlow.run">
-<span class="sig-name descname"><span class="pre">run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dwi_files</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t1_files</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b0_index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dwi_mask_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t1_mask_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply_skull_strip</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply_deepn4</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b0_to_t1_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'bbr'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_threads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_corrected</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'corrected.nii.gz'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_field</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'field.nii.gz'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/workflows/nn.html#Synb0SynFlow.run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.workflows.nn.Synb0SynFlow.run" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dwi_files</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t1_files</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b0_index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dwi_mask_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t1_mask_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply_skull_strip</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply_deepn4</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b0_to_t1_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'bbr'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_threads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_corrected</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'corrected.nii.gz'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_field</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'field.nii.gz'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvalues_files</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/workflows/nn.html#Synb0SynFlow.run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.workflows.nn.Synb0SynFlow.run" title="Link to this definition">#</a></dt>
 <dd><p>Synb0-SyN distortion correction for diffusion MRI data.</p>
 <p>This workflow uses Synb0-SyN to correct
 susceptibility-induced distortions in diffusion MRI data
@@ -6545,6 +6808,14 @@ negative value uses all the threads minus <span class="math notranslate nohighli
 <dt><strong>out_corrected</strong><span class="classifier">string, optional</span></dt><dd><p>Name for the saved distortion-corrected DWI image.</p>
 </dd>
 <dt><strong>out_field</strong><span class="classifier">string, optional</span></dt><dd><p>Name for the saved estimated deformation field.</p>
+</dd>
+<dt><strong>pe_direction</strong><span class="classifier">string, optional</span></dt><dd><p>Phase-encoding direction as BIDS writes it in
+<code class="docutils literal notranslate"><span class="pre">PhaseEncodingDirection</span></code>: ‘i’, ‘j’ or ‘k’, with or without a
+trailing ‘-’. If given, it sets the phase-encoding axis in place
+of <code class="docutils literal notranslate"><span class="pre">pe_axis</span></code>.</p>
+</dd>
+<dt><strong>bvalues_files</strong><span class="classifier">string or Path, optional</span></dt><dd><p>b-values file of the DWI. If given and volume <code class="docutils literal notranslate"><span class="pre">b0_index</span></code> is not
+a b0, the first b0 is used.</p>
 </dd>
 </dl>
 </dd>
@@ -11666,6 +11937,45 @@ usage.</p>
 </dd></dl>
 
 </section>
+<section id="handle-b0-idx">
+<h3>handle_b0_idx<a class="headerlink" href="#handle-b0-idx" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.workflows.utils.handle_b0_idx">
+<span class="sig-prename descclassname"><span class="pre">dipy.workflows.utils.</span></span><span class="sig-name descname"><span class="pre">handle_b0_idx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">b0_idx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bvals_file</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">b0_threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">50</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/workflows/utils.html#handle_b0_idx"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.workflows.utils.handle_b0_idx" title="Link to this definition">#</a></dt>
+<dd><p>Validate that a volume index is a b0, falling back to the first b0.</p>
+<p>When <code class="docutils literal notranslate"><span class="pre">bvals_file</span></code> is provided and <code class="docutils literal notranslate"><span class="pre">b0_idx</span></code> does not point to a
+non-diffusion-weighted volume, logs a warning and returns the index of
+the first b0 volume instead.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>b0_idx</strong><span class="classifier">int</span></dt><dd><p>Index of the volume to use as the b0.</p>
+</dd>
+<dt><strong>bvals_file</strong><span class="classifier">str, Path or None</span></dt><dd><p>Path to the b-values file of the series. If None, <code class="docutils literal notranslate"><span class="pre">b0_idx</span></code> is not
+checked.</p>
+</dd>
+<dt><strong>b0_threshold</strong><span class="classifier">float, optional</span></dt><dd><p>A volume is a b0 when its b-value is at most this.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>int</dt><dd><p><code class="docutils literal notranslate"><span class="pre">b0_idx</span></code> if that volume is a b0 or the series has none, else the
+index of the first b0.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.workflows.utils.handle_vol_idx" title="dipy.workflows.utils.handle_vol_idx"><code class="xref py py-obj docutils literal notranslate"><span class="pre">handle_vol_idx</span></code></a></dt><dd><p>Parse a string or sequence of volume indices.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
 <section id="load-mask">
 <h3>load_mask<a class="headerlink" href="#load-mask" title="Link to this heading">#</a></h3>
 <dl class="py function">
@@ -11690,6 +12000,120 @@ usage.</p>
 </dl>
 </dd>
 </dl>
+</dd></dl>
+
+</section>
+<section id="sidecar-metadata">
+<h3>sidecar_metadata<a class="headerlink" href="#sidecar-metadata" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.workflows.utils.sidecar_metadata">
+<span class="sig-prename descclassname"><span class="pre">dipy.workflows.utils.</span></span><span class="sig-name descname"><span class="pre">sidecar_metadata</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">nifti_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/workflows/utils.html#sidecar_metadata"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.workflows.utils.sidecar_metadata" title="Link to this definition">#</a></dt>
+<dd><p>Read JSON sidecar metadata for a NIfTI image in its parent folder.</p>
+<p>Uses <code class="docutils literal notranslate"><span class="pre">Path.absolute()</span></code> rather than <code class="docutils literal notranslate"><span class="pre">Path.resolve()</span></code> so symlinked
+(DataLad/git-annex) images still locate sidecars next to the link.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>nifti_path</strong><span class="classifier">str or Path</span></dt><dd><p>Path to the NIfTI image.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p>Merged JSON sidecar metadata, empty if no applicable sidecar exists.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.workflows.utils.sidecar_pe_axis" title="dipy.workflows.utils.sidecar_pe_axis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sidecar_pe_axis</span></code></a></dt><dd><p>Read the phase-encoding axis from a JSON sidecar.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.workflows.utils.resolve_phase_encoding_axis" title="dipy.workflows.utils.resolve_phase_encoding_axis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_phase_encoding_axis</span></code></a></dt><dd><p>Resolve the phase-encoding axis for a pair.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="sidecar-pe-axis">
+<h3>sidecar_pe_axis<a class="headerlink" href="#sidecar-pe-axis" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.workflows.utils.sidecar_pe_axis">
+<span class="sig-prename descclassname"><span class="pre">dipy.workflows.utils.</span></span><span class="sig-name descname"><span class="pre">sidecar_pe_axis</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">nifti_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/workflows/utils.html#sidecar_pe_axis"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.workflows.utils.sidecar_pe_axis" title="Link to this definition">#</a></dt>
+<dd><p>Read the phase-encoding axis from the BIDS JSON sidecar of a NIfTI file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>nifti_path</strong><span class="classifier">str or Path</span></dt><dd><p>Path to the NIfTI image.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>int or None</dt><dd><p>Voxel axis index (0, 1, or 2), or None if no sidecar gives one.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.workflows.utils.sidecar_metadata" title="dipy.workflows.utils.sidecar_metadata"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sidecar_metadata</span></code></a></dt><dd><p>Read JSON sidecar metadata for a NIfTI image.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.workflows.utils.resolve_phase_encoding_axis" title="dipy.workflows.utils.resolve_phase_encoding_axis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_phase_encoding_axis</span></code></a></dt><dd><p>Resolve the phase-encoding axis for a pair.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</section>
+<section id="resolve-phase-encoding-axis">
+<h3>resolve_phase_encoding_axis<a class="headerlink" href="#resolve-phase-encoding-axis" title="Link to this heading">#</a></h3>
+<dl class="py function">
+<dt class="sig sig-object py" id="dipy.workflows.utils.resolve_phase_encoding_axis">
+<span class="sig-prename descclassname"><span class="pre">dipy.workflows.utils.</span></span><span class="sig-name descname"><span class="pre">resolve_phase_encoding_axis</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_axis</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pe_direction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nifti_paths</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/dipy/workflows/utils.html#resolve_phase_encoding_axis"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dipy.workflows.utils.resolve_phase_encoding_axis" title="Link to this definition">#</a></dt>
+<dd><p>Resolve the phase-encoding axis of an opposite-PE pair and its source.</p>
+<p>Checks in order: <code class="docutils literal notranslate"><span class="pre">pe_direction</span></code>, <code class="docutils literal notranslate"><span class="pre">pe_axis</span></code>, the JSON sidecars of the
+images, and their NIfTI headers. Sidecars that give both images the same
+<code class="docutils literal notranslate"><span class="pre">PhaseEncodingDirection</span></code> are refused.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>pe_axis</strong><span class="classifier">int or None</span></dt><dd><p>Axis given by the user.</p>
+</dd>
+<dt><strong>pe_direction</strong><span class="classifier">str or None</span></dt><dd><p>BIDS <code class="docutils literal notranslate"><span class="pre">PhaseEncodingDirection</span></code> given by the user.</p>
+</dd>
+<dt><strong>nifti_paths</strong><span class="classifier">sequence of str or Path</span></dt><dd><p>The images of one opposite-PE pair.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>axis</strong><span class="classifier">int</span></dt><dd><p>0, 1 or 2.</p>
+</dd>
+<dt><strong>source</strong><span class="classifier">str</span></dt><dd><p>Description of where the axis was read from, for logging.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the axis is not given and cannot be read, if the images
+disagree about it, or if their sidecars give the same polarity.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#dipy.workflows.utils.sidecar_metadata" title="dipy.workflows.utils.sidecar_metadata"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sidecar_metadata</span></code></a></dt><dd><p>Read JSON sidecar metadata for a NIfTI image.</p>
+</dd>
+<dt><a class="reference internal" href="#dipy.workflows.utils.sidecar_pe_axis" title="dipy.workflows.utils.sidecar_pe_axis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sidecar_pe_axis</span></code></a></dt><dd><p>Read the phase-encoding axis from a JSON sidecar.</p>
+</dd>
+</dl>
+</div>
 </dd></dl>
 
 </section>
@@ -12289,6 +12713,14 @@ that were passed in the commandline.</p>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.workflows.align.BundleWarpFlow"><code class="docutils literal notranslate"><span class="pre">BundleWarpFlow</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.workflows.align.BundleWarpFlow.get_short_name"><code class="docutils literal notranslate"><span class="pre">BundleWarpFlow.get_short_name()</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.workflows.align.BundleWarpFlow.run"><code class="docutils literal notranslate"><span class="pre">BundleWarpFlow.run()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sucorflow"><code class="xref py py-class docutils literal notranslate"><span class="pre">SUCORFlow</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.workflows.align.SUCORFlow"><code class="docutils literal notranslate"><span class="pre">SUCORFlow</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.workflows.align.SUCORFlow.get_short_name"><code class="docutils literal notranslate"><span class="pre">SUCORFlow.get_short_name()</span></code></a></li>
+<li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.workflows.align.SUCORFlow.run"><code class="docutils literal notranslate"><span class="pre">SUCORFlow.run()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -13175,8 +13607,24 @@ that were passed in the commandline.</p>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.workflows.utils.handle_vol_idx"><code class="docutils literal notranslate"><span class="pre">handle_vol_idx()</span></code></a></li>
 </ul>
 </li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#handle-b0-idx">handle_b0_idx</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.workflows.utils.handle_b0_idx"><code class="docutils literal notranslate"><span class="pre">handle_b0_idx()</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#load-mask">load_mask</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.workflows.utils.load_mask"><code class="docutils literal notranslate"><span class="pre">load_mask()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sidecar-metadata">sidecar_metadata</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.workflows.utils.sidecar_metadata"><code class="docutils literal notranslate"><span class="pre">sidecar_metadata()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sidecar-pe-axis">sidecar_pe_axis</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.workflows.utils.sidecar_pe_axis"><code class="docutils literal notranslate"><span class="pre">sidecar_pe_axis()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#resolve-phase-encoding-axis">resolve_phase_encoding_axis</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#dipy.workflows.utils.resolve_phase_encoding_axis"><code class="docutils literal notranslate"><span class="pre">resolve_phase_encoding_axis()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#skylineflow"><code class="xref py py-class docutils literal notranslate"><span class="pre">SkylineFlow</span></code></a><ul class="nav section-nav flex-column">
