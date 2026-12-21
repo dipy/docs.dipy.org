@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.viz.skyline.render.image &#8212; dipy 1.13.0.dev0+git20261221.4bc0239 documentation</title>
+    <title>dipy.viz.skyline.render.image &#8212; dipy 1.13.0.dev0+git20261221.59b9530 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../../../_static/documentation_options.js?v=fe560f48"></script>
+    <script src="../../../../../_static/documentation_options.js?v=55217636"></script>
     <script src="../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -888,6 +888,7 @@ document.write(`
 <span class="kn">import</span><span class="w"> </span><span class="nn">nibabel</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.core.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">polygon_mask</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">has_rgb_dtype</span><span class="p">,</span> <span class="n">is_rgb_compatible_data</span><span class="p">,</span> <span class="n">unpack_rgb_array</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
@@ -1010,6 +1011,18 @@ document.write(`
         <span class="n">sync_callabck</span><span class="o">=</span><span class="n">sync_callabck</span><span class="p">,</span>
     <span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_lift</span><span class="p">(</span><span class="n">polygon</span><span class="p">,</span> <span class="n">axis</span><span class="p">,</span> <span class="n">position</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Place a 2D polygon in voxel space on the plane ``axis == position``.</span>
+
+<span class="sd">    The polygon coordinates run along the two other axes in cyclic order, so</span>
+<span class="sd">    that their cross product points along ``+axis``.</span>
+<span class="sd">    """</span>
+    <span class="n">points</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">polygon</span><span class="p">),</span> <span class="mi">3</span><span class="p">))</span>
+    <span class="n">points</span><span class="p">[:,</span> <span class="p">[(</span><span class="n">axis</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="mi">3</span><span class="p">,</span> <span class="p">(</span><span class="n">axis</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span> <span class="o">%</span> <span class="mi">3</span><span class="p">]]</span> <span class="o">=</span> <span class="n">polygon</span>
+    <span class="n">points</span><span class="p">[:,</span> <span class="n">axis</span><span class="p">]</span> <span class="o">=</span> <span class="n">position</span>
+    <span class="k">return</span> <span class="n">points</span>
 
 
 <div class="viewcode-block" id="Image3D">
@@ -1140,6 +1153,8 @@ document.write(`
         <span class="bp">self</span><span class="o">.</span><span class="n">colormap</span> <span class="o">=</span> <span class="n">colormap</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_picked_voxel</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_picked_intensity</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_draw_callbacks</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_stroke</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_slice_visibility</span> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">True</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_synchronize</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_sync_callabck</span> <span class="o">=</span> <span class="n">sync_callabck</span>
@@ -1160,6 +1175,96 @@ document.write(`
         <span class="n">voxel</span> <span class="o">=</span> <span class="n">info</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_picked_voxel</span> <span class="o">=</span> <span class="n">voxel</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_picked_intensity</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_volume</span><span class="p">[</span><span class="n">voxel</span><span class="p">]</span>
+
+<div class="viewcode-block" id="Image3D.start_roi_drawing">
+<a class="viewcode-back" href="../../../../../reference/dipy.viz.html#dipy.viz.skyline.render.image.Image3D.start_roi_drawing">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">start_roi_drawing</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">on_preview</span><span class="p">,</span> <span class="n">on_done</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Turn left-button strokes on a slice into ROIs.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        on_preview : callable</span>
+<span class="sd">            Called with the world segment ``(2, 3)`` from the last stroke point</span>
+<span class="sd">            back to the first while the stroke is drawn, then with None once it</span>
+<span class="sd">            ends.</span>
+<span class="sd">        on_done : callable</span>
+<span class="sd">            Called as ``on_done(image, mask, outline)`` when a stroke ends.</span>
+<span class="sd">            ``mask`` is a uint8 volume marking the voxels of the slice inside</span>
+<span class="sd">            the closed stroke, ``outline`` the world polygon ``(N, 3)``.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_draw_callbacks</span> <span class="o">=</span> <span class="p">(</span><span class="n">on_preview</span><span class="p">,</span> <span class="n">on_done</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Image3D.stop_roi_drawing">
+<a class="viewcode-back" href="../../../../../reference/dipy.viz.html#dipy.viz.skyline.render.image.Image3D.stop_roi_drawing">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">stop_roi_drawing</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Stop turning strokes into ROIs."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_draw_callbacks</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_stroke</span> <span class="o">=</span> <span class="kc">None</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_draw_stroke</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Collect pointer events of a stroke and finish it on release.</span>
+
+<span class="sd">        The pointer is not captured, so the events still bubble to the canvas,</span>
+<span class="sd">        where fury's drawing mode draws the stroke itself.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        event : PointerEvent</span>
+<span class="sd">            Pointer event of one slice plane; the plane is the event target.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_draw_callbacks</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="n">event</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"pointer_up"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">finish_roi_stroke</span><span class="p">()</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="n">event</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"pointer_down"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">event</span><span class="o">.</span><span class="n">button</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="k">return</span>
+            <span class="n">axis</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_slicer</span><span class="o">.</span><span class="n">children</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">target</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_stroke</span> <span class="o">=</span> <span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">pick_info</span><span class="p">[</span><span class="s2">"index"</span><span class="p">][</span><span class="n">axis</span><span class="p">],</span> <span class="p">[])</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stroke</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">axis</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="n">points</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stroke</span>
+        <span class="n">on_preview</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_draw_callbacks</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">affine</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">affine</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">affine</span>
+        <span class="n">info</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">pick_info</span>
+        <span class="k">if</span> <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"world_object"</span><span class="p">)</span> <span class="ow">is</span> <span class="n">event</span><span class="o">.</span><span class="n">target</span> <span class="ow">and</span> <span class="s2">"index"</span> <span class="ow">in</span> <span class="n">info</span><span class="p">:</span>
+            <span class="n">voxel</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="s2">"index"</span><span class="p">],</span> <span class="n">info</span><span class="p">[</span><span class="s2">"voxel_coord"</span><span class="p">])</span>
+            <span class="n">points</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">voxel</span><span class="p">[[(</span><span class="n">axis</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="mi">3</span><span class="p">,</span> <span class="p">(</span><span class="n">axis</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span> <span class="o">%</span> <span class="mi">3</span><span class="p">]])</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">points</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">closing</span> <span class="o">=</span> <span class="n">_lift</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">points</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">points</span><span class="p">[</span><span class="mi">0</span><span class="p">]]),</span> <span class="n">axis</span><span class="p">,</span> <span class="n">index</span><span class="p">)</span>
+            <span class="n">on_preview</span><span class="p">(</span><span class="n">closing</span> <span class="o">@</span> <span class="n">affine</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="p">:</span><span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">T</span> <span class="o">+</span> <span class="n">affine</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">])</span>
+
+<div class="viewcode-block" id="Image3D.finish_roi_stroke">
+<a class="viewcode-back" href="../../../../../reference/dipy.viz.html#dipy.viz.skyline.render.image.Image3D.finish_roi_stroke">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">finish_roi_stroke</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""End the stroke in progress and report the ROI it closes, if any.</span>
+
+<span class="sd">        Does nothing when no stroke is in progress, so it can be called on every</span>
+<span class="sd">        pointer release, also when the pointer left the slice.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stroke</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">axis</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="n">points</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stroke</span>
+        <span class="n">on_preview</span><span class="p">,</span> <span class="n">on_done</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_draw_callbacks</span>
+        <span class="n">affine</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">affine</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">affine</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_stroke</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">on_preview</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+        <span class="n">polygon</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">points</span><span class="p">)</span>
+        <span class="n">keep</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">polygon</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">roll</span><span class="p">(</span><span class="n">polygon</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">polygon</span> <span class="o">=</span> <span class="n">polygon</span><span class="p">[</span><span class="n">keep</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">polygon</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dwi</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
+        <span class="n">plane</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="p">[(</span><span class="n">axis</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="mi">3</span><span class="p">,</span> <span class="p">(</span><span class="n">axis</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span> <span class="o">%</span> <span class="mi">3</span><span class="p">,</span> <span class="n">axis</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
+        <span class="n">plane</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">polygon_mask</span><span class="p">(</span><span class="n">polygon</span><span class="p">,</span> <span class="n">plane</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">])</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="k">return</span>
+        <span class="n">outline</span> <span class="o">=</span> <span class="n">_lift</span><span class="p">(</span><span class="n">polygon</span><span class="p">,</span> <span class="n">axis</span><span class="p">,</span> <span class="n">index</span><span class="p">)</span> <span class="o">@</span> <span class="n">affine</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="p">:</span><span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">T</span> <span class="o">+</span> <span class="n">affine</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span>
+        <span class="n">on_done</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mask</span><span class="p">,</span> <span class="n">outline</span><span class="p">)</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_create_slicer_actor</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Create the volume-slicer actor for the active volume.</span>
@@ -1187,6 +1292,10 @@ document.write(`
         <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">bounds</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_slicer</span><span class="o">.</span><span class="n">add_event_handler</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pick_voxel</span><span class="p">,</span> <span class="s2">"pointer_down"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">plane</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_slicer</span><span class="o">.</span><span class="n">children</span><span class="p">:</span>
+            <span class="n">plane</span><span class="o">.</span><span class="n">add_event_handler</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_draw_stroke</span><span class="p">,</span> <span class="s2">"pointer_down"</span><span class="p">,</span> <span class="s2">"pointer_move"</span><span class="p">,</span> <span class="s2">"pointer_up"</span>
+            <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_apply_slice_position</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_apply_slice_visibility</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">render</span><span class="p">()</span>

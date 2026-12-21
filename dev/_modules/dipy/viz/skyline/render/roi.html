@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.viz.skyline.render.roi &#8212; dipy 1.13.0.dev0+git20261221.4bc0239 documentation</title>
+    <title>dipy.viz.skyline.render.roi &#8212; dipy 1.13.0.dev0+git20261221.59b9530 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../../../_static/documentation_options.js?v=fe560f48"></script>
+    <script src="../../../../../_static/documentation_options.js?v=55217636"></script>
     <script src="../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -991,6 +991,9 @@ document.write(`
 <span class="sd">        RGB color of the contour surface, in ``[0, 1]``.</span>
 <span class="sd">    render_callback : callable, optional</span>
 <span class="sd">        Callback used to request a render/update.</span>
+<span class="sd">    outline : ndarray, optional</span>
+<span class="sd">        World polygon ``(N, 3)`` of a hand-drawn ROI; the last point joins the first.</span>
+<span class="sd">        A hand-drawn ROI is centred on its voxel centres, like the image slices.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
@@ -1007,6 +1010,7 @@ document.write(`
         <span class="n">opacity</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
         <span class="n">color</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
         <span class="n">render_callback</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">outline</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Initialize the ROI contour visualization.</span>
 
@@ -1025,12 +1029,17 @@ document.write(`
 <span class="sd">            RGB color of the contour surface, in ``[0, 1]``.</span>
 <span class="sd">        render_callback : callable, optional</span>
 <span class="sd">            Callback used to request a render/update.</span>
+<span class="sd">        outline : ndarray, optional</span>
+<span class="sd">            World polygon ``(N, 3)`` of a hand-drawn ROI; the last point joins</span>
+<span class="sd">            the first. A hand-drawn ROI is centred on its voxel centres, like</span>
+<span class="sd">            the image slices.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
 <span class="sd">        ValueError</span>
 <span class="sd">            If ``roi`` is ``None`` or not an ``ndarray``.</span>
 <span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">outline</span> <span class="o">=</span> <span class="n">outline</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">roi</span> <span class="o">=</span> <span class="n">roi</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"ROI data cannot be None for ROI visualization."</span><span class="p">)</span>
@@ -1058,8 +1067,15 @@ document.write(`
 <span class="sd">        alpha blend mode, and disables depth writing when opacity is below</span>
 <span class="sd">        100%.</span>
 <span class="sd">        """</span>
+        <span class="n">affine</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">affine</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">outline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># contour_from_roi spans voxel i over [i, i + 1], image slices over</span>
+            <span class="c1"># [i - 0.5, i + 0.5]; shift so a drawn slab is centred on its slice.</span>
+            <span class="n">centred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+            <span class="n">centred</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.5</span>
+            <span class="n">affine</span> <span class="o">=</span> <span class="n">centred</span> <span class="k">if</span> <span class="n">affine</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">affine</span> <span class="o">@</span> <span class="n">centred</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_roi_surface</span> <span class="o">=</span> <span class="n">contour_from_roi</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="p">,</span> <span class="n">affine</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">affine</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">color</span><span class="p">,</span> <span class="n">opacity</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">opacity</span> <span class="o">/</span> <span class="mf">100.0</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="p">,</span> <span class="n">affine</span><span class="o">=</span><span class="n">affine</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">color</span><span class="p">,</span> <span class="n">opacity</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">opacity</span> <span class="o">/</span> <span class="mf">100.0</span>
         <span class="p">)</span>
         <span class="k">for</span> <span class="n">actor</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_roi_surface</span><span class="o">.</span><span class="n">children</span><span class="p">:</span>
             <span class="n">actor</span><span class="o">.</span><span class="n">material</span><span class="o">.</span><span class="n">alpha_mode</span> <span class="o">=</span> <span class="s2">"blend"</span>
@@ -1092,6 +1108,8 @@ document.write(`
 <span class="sd">        """</span>
         <span class="n">info</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"ROI shape: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="se">\n</span><span class="s2">ROI dtype: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="o">.</span><span class="n">dtype</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
         <span class="n">info</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"Total voxels in ROI: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">outline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">info</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"Outline: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">outline</span><span class="p">)</span><span class="si">}</span><span class="s2"> points</span><span class="se">\n</span><span class="s2">"</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">affine</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">info</span> <span class="o">+=</span> <span class="n">format_affine_info</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">affine</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
         <span class="k">return</span> <span class="n">info</span>

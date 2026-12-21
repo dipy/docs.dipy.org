@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.viz.skyline.UI.manager &#8212; dipy 1.13.0.dev0+git20261221.4bc0239 documentation</title>
+    <title>dipy.viz.skyline.UI.manager &#8212; dipy 1.13.0.dev0+git20261221.59b9530 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../../../_static/documentation_options.js?v=fe560f48"></script>
+    <script src="../../../../../_static/documentation_options.js?v=55217636"></script>
     <script src="../../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -900,7 +900,7 @@ document.write(`
     <span class="n">thin_slider</span><span class="p">,</span>
     <span class="n">toggle_button</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.viz.skyline.UI.theme</span><span class="w"> </span><span class="kn">import</span> <span class="n">FONT</span><span class="p">,</span> <span class="n">FONT_AWESOME</span><span class="p">,</span> <span class="n">THEME</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.viz.skyline.UI.theme</span><span class="w"> </span><span class="kn">import</span> <span class="n">FONT</span><span class="p">,</span> <span class="n">FONT_AWESOME</span><span class="p">,</span> <span class="n">THEME</span><span class="p">,</span> <span class="n">hex_to_rgba</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.viz.skyline.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">SH_BASES</span><span class="p">,</span> <span class="n">_validate_sh_basis</span>
 
 <span class="n">imgui_bundle</span><span class="p">,</span> <span class="n">has_imgui</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optional_package</span><span class="p">(</span><span class="s2">"imgui_bundle"</span><span class="p">,</span> <span class="n">min_version</span><span class="o">=</span><span class="s2">"1.93.0"</span><span class="p">)</span>
@@ -1009,6 +1009,8 @@ document.write(`
 <span class="sd">        Command accepting a slice axis index and slider coordinate.</span>
 <span class="sd">    slice_visibility_callback : callable, optional</span>
 <span class="sd">        Command accepting a slice axis index and visibility flag.</span>
+<span class="sd">    draw_roi_callback : callable, optional</span>
+<span class="sd">        Command accepting whether ROI drawing is on.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -1028,6 +1030,7 @@ document.write(`
         <span class="n">slice_controls_callback</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">slice_position_callback</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">slice_visibility_callback</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">draw_roi_callback</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Initialize the sidebar window.</span>
 
@@ -1062,6 +1065,8 @@ document.write(`
 <span class="sd">            Command accepting a slice axis index and slider coordinate.</span>
 <span class="sd">        slice_visibility_callback : callable, optional</span>
 <span class="sd">            Command accepting a slice axis index and visibility flag.</span>
+<span class="sd">        draw_roi_callback : callable, optional</span>
+<span class="sd">            Command accepting whether ROI drawing is on.</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_sh_basis</span> <span class="o">=</span> <span class="n">_validate_sh_basis</span><span class="p">(</span><span class="n">sh_basis</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">title</span> <span class="o">=</span> <span class="n">title</span>
@@ -1100,6 +1105,10 @@ document.write(`
         <span class="bp">self</span><span class="o">.</span><span class="n">snapshot_callback</span> <span class="o">=</span> <span class="n">snapshot_callback</span>
         <span class="k">if</span> <span class="n">snapshot_callback</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">snapshot_callback</span><span class="p">,</span> <span class="n">Callable</span><span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">snapshot_callback</span> <span class="o">=</span> <span class="k">lambda</span><span class="p">:</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">draw_roi_callback</span> <span class="o">=</span> <span class="n">draw_roi_callback</span>
+        <span class="k">if</span> <span class="n">draw_roi_callback</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">draw_roi_callback</span><span class="p">,</span> <span class="n">Callable</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">draw_roi_callback</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">active</span><span class="p">:</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_bg_color</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_draft_color</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bg_color</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_color_picker_open</span> <span class="o">=</span> <span class="kc">False</span>
@@ -1151,7 +1160,33 @@ document.write(`
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sections</span><span class="p">:</span>
             <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sections</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_section_open</span><span class="p">:</span>
-            <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_section_open</span><span class="p">[</span><span class="n">name</span><span class="p">]</span></div>
+            <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_section_open</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_images</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">toggle_roi_drawing</span><span class="p">()</span></div>
+
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">has_images</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Whether an image section is registered.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bool</span>
+<span class="sd">            True when ROI drawing has an image to draw on.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">viz_type</span> <span class="o">==</span> <span class="s2">"image"</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">viz_type</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sections</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+
+<div class="viewcode-block" id="UIWindow.toggle_roi_drawing">
+<a class="viewcode-back" href="../../../../../reference/dipy.viz.html#dipy.viz.skyline.UI.manager.UIWindow.toggle_roi_drawing">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">toggle_roi_drawing</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Switch ROI drawing on or off and report it to ``draw_roi_callback``.</span>
+
+<span class="sd">        Does nothing to switch it on while no image is loaded.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_images</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span> <span class="o">=</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">draw_roi_callback</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="UIWindow.render">
@@ -1341,6 +1376,20 @@ document.write(`
                 <span class="n">file_name</span><span class="o">=</span><span class="s2">"snapshot.png"</span><span class="p">,</span>
                 <span class="nb">type</span><span class="o">=</span><span class="s2">"viz"</span><span class="p">,</span>
             <span class="p">)</span>
+        <span class="n">imgui</span><span class="o">.</span><span class="n">same_line</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span><span class="p">:</span>
+            <span class="n">roi_color</span> <span class="o">=</span> <span class="n">THEME</span><span class="p">[</span><span class="s2">"primary"</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_images</span><span class="p">:</span>
+            <span class="n">roi_color</span> <span class="o">=</span> <span class="n">THEME</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">roi_color</span> <span class="o">=</span> <span class="n">hex_to_rgba</span><span class="p">(</span><span class="s2">"#838383"</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.35</span><span class="p">)</span>
+        <span class="n">imgui</span><span class="o">.</span><span class="n">text_colored</span><span class="p">(</span><span class="n">roi_color</span><span class="p">,</span> <span class="n">icons_fontawesome_6</span><span class="o">.</span><span class="n">ICON_FA_PEN</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">imgui</span><span class="o">.</span><span class="n">is_item_hovered</span><span class="p">():</span>
+            <span class="n">imgui</span><span class="o">.</span><span class="n">set_item_tooltip</span><span class="p">(</span>
+                <span class="s2">"Draw ROI"</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_images</span> <span class="k">else</span> <span class="s2">"Load an image to draw an ROI"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">imgui</span><span class="o">.</span><span class="n">is_item_clicked</span><span class="p">(</span><span class="n">imgui</span><span class="o">.</span><span class="n">MouseButton_</span><span class="o">.</span><span class="n">left</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">toggle_roi_drawing</span><span class="p">()</span>
 
         <span class="n">imgui</span><span class="o">.</span><span class="n">set_cursor_screen_pos</span><span class="p">(</span><span class="n">org_start</span><span class="p">)</span>
         <span class="n">imgui</span><span class="o">.</span><span class="n">dummy</span><span class="p">((</span><span class="n">available_width</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">logo_size</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">spacing</span> <span class="o">*</span> <span class="mi">5</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>

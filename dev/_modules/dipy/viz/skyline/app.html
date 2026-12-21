@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.viz.skyline.app &#8212; dipy 1.13.0.dev0+git20261221.4bc0239 documentation</title>
+    <title>dipy.viz.skyline.app &#8212; dipy 1.13.0.dev0+git20261221.59b9530 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../../_static/documentation_options.js?v=fe560f48"></script>
+    <script src="../../../../_static/documentation_options.js?v=55217636"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -917,7 +917,7 @@ document.write(`
     <span class="n">trip_msg</span><span class="o">=</span><span class="n">fury_trip_msg</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="k">if</span> <span class="n">has_fury_v2</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">fury.actor</span><span class="w"> </span><span class="kn">import</span> <span class="n">Actor</span><span class="p">,</span> <span class="n">show_slices</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">fury.actor</span><span class="w"> </span><span class="kn">import</span> <span class="n">Actor</span><span class="p">,</span> <span class="n">line</span><span class="p">,</span> <span class="n">show_slices</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">fury.colormap</span><span class="w"> </span><span class="kn">import</span> <span class="n">distinguishable_colormap</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">fury.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_image_as_wgpu_texture_view</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">fury.lib</span><span class="w"> </span><span class="kn">import</span> <span class="n">loop</span>
@@ -1245,6 +1245,7 @@ document.write(`
                 <span class="bp">self</span><span class="o">.</span><span class="n">window</span> <span class="o">=</span> <span class="n">create_window</span><span class="p">(</span>
                     <span class="n">visualizer_type</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_visualizer_type</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">title</span>
                 <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">renderer</span><span class="o">.</span><span class="n">add_event_handler</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_end_roi_stroke</span><span class="p">,</span> <span class="s2">"pointer_up"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">bg_color</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">bg_color</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">glass_brain</span> <span class="k">else</span> <span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_bg_color</span> <span class="o">=</span> <span class="n">bg_color</span>
@@ -1280,6 +1281,9 @@ document.write(`
             <span class="bp">self</span><span class="o">.</span><span class="n">_color_gen</span> <span class="o">=</span> <span class="n">distinguishable_colormap</span><span class="p">()</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">active_image</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_slice_focus_viz</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_roi_preview</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_drawn_roi_count</span> <span class="o">=</span> <span class="mi">0</span>
 
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_visualizer_type</span> <span class="o">!=</span> <span class="s2">"stealth"</span><span class="p">:</span>
                 <span class="n">gpu_texture</span> <span class="o">=</span> <span class="n">load_image_as_wgpu_texture_view</span><span class="p">(</span>
@@ -1298,6 +1302,7 @@ document.write(`
                     <span class="n">slice_controls_callback</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_get_global_slice_controls</span><span class="p">,</span>
                     <span class="n">slice_position_callback</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_set_global_slice_position</span><span class="p">,</span>
                     <span class="n">slice_visibility_callback</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_set_global_slice_visibility</span><span class="p">,</span>
+                    <span class="n">draw_roi_callback</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">set_roi_drawing</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">_imgui</span><span class="o">.</span><span class="n">set_gui</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">draw_ui</span><span class="p">)</span>
                 <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_visualizer_type</span> <span class="o">==</span> <span class="s2">"standalone"</span><span class="p">:</span>
@@ -1374,8 +1379,13 @@ document.write(`
 <span class="sd">        """</span>
         <span class="n">all_actors</span> <span class="o">=</span> <span class="p">[</span><span class="n">v</span><span class="o">.</span><span class="n">actor</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">visualizations</span><span class="p">]</span>
 
+        <span class="n">strokes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">_strokes</span>
         <span class="k">for</span> <span class="n">actor</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">screens</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">main_scene</span><span class="o">.</span><span class="n">children</span><span class="p">):</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">actor</span><span class="p">,</span> <span class="n">Actor</span><span class="p">):</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">actor</span><span class="p">,</span> <span class="n">Actor</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="n">actor</span> <span class="ow">is</span> <span class="bp">self</span><span class="o">.</span><span class="n">_roi_preview</span>
+                <span class="ow">or</span> <span class="n">actor</span> <span class="ow">in</span> <span class="n">strokes</span>
+            <span class="p">):</span>
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">a</span> <span class="o">==</span> <span class="n">actor</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">all_actors</span><span class="p">):</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">screens</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">main_scene</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">actor</span><span class="p">)</span>
@@ -2025,8 +2035,110 @@ document.write(`
         <span class="k">else</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"Unsupported visualization type"</span><span class="p">)</span>
         <span class="n">viz</span><span class="o">.</span><span class="n">_scene_op_callback</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">enqueue_scene_op</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">viz</span><span class="p">,</span> <span class="n">Image3D</span><span class="p">):</span>
+            <span class="n">viz</span><span class="o">.</span><span class="n">start_roi_drawing</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_show_roi_preview</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_add_drawn_roi</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">UI_window</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">UI_window</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">viz_id</span><span class="p">,</span> <span class="n">viz</span><span class="o">.</span><span class="n">renderer</span><span class="p">,</span> <span class="n">viz_type</span><span class="o">=</span><span class="n">viz</span><span class="o">.</span><span class="n">viz_type</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Skyline.set_roi_drawing">
+<a class="viewcode-back" href="../../../../reference/dipy.viz.html#dipy.viz.skyline.app.Skyline.set_roi_drawing">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">set_roi_drawing</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">active</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Turn free-hand ROI drawing on the loaded images on or off.</span>
+
+<span class="sd">        While on, fury's drawing mode shows the pencil and pauses the camera</span>
+<span class="sd">        controller, and a left-button stroke on an image slice adds an</span>
+<span class="sd">        ``ROI3D`` of the closed stroke. It stays off while no image is loaded.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        active : bool</span>
+<span class="sd">            Whether to draw.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">active</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_image_visualizations</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">enqueue_scene_op</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_sync_fury_drawing</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">image</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_image_visualizations</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span><span class="p">:</span>
+                <span class="n">image</span><span class="o">.</span><span class="n">start_roi_drawing</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_show_roi_preview</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_add_drawn_roi</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">image</span><span class="o">.</span><span class="n">stop_roi_drawing</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">enqueue_scene_op</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_show_roi_preview</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">UI_window</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">UI_window</span><span class="o">.</span><span class="n">roi_drawing</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_sync_fury_drawing</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Match fury's drawing mode, which shows the pencil, to ``roi_drawing``."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">enable_drawing</span><span class="p">(</span><span class="n">color</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">disable_drawing</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_end_roi_stroke</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Close the stroke on every image and remove the line fury drew for it.</span>
+
+<span class="sd">        Runs on every pointer release, so a stroke released off its slice ends</span>
+<span class="sd">        too and one that started off the images leaves no line behind.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        event : PointerEvent</span>
+<span class="sd">            Pointer release on the canvas.</span>
+<span class="sd">        """</span>
+        <span class="k">for</span> <span class="n">image</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_image_visualizations</span><span class="p">:</span>
+            <span class="n">image</span><span class="o">.</span><span class="n">finish_roi_stroke</span><span class="p">()</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_drawing</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">clear_drawing</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_show_roi_preview</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">segment</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Show the segment that would close the stroke, or clear it.</span>
+
+<span class="sd">        Fury's drawing mode already draws the stroke itself.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        segment : ndarray, shape (2, 3) or None</span>
+<span class="sd">            World points from the last stroke point back to the first; None</span>
+<span class="sd">            clears the preview.</span>
+<span class="sd">        """</span>
+        <span class="n">scene</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">screens</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">main_scene</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_roi_preview</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">scene</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_roi_preview</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_roi_preview</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">segment</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_roi_preview</span> <span class="o">=</span> <span class="n">line</span><span class="p">([</span><span class="n">segment</span><span class="p">],</span> <span class="n">colors</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mf">0.6</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_roi_preview</span><span class="o">.</span><span class="n">material</span><span class="o">.</span><span class="n">dash_pattern</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_roi_preview</span><span class="o">.</span><span class="n">material</span><span class="o">.</span><span class="n">depth_test</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_roi_preview</span><span class="o">.</span><span class="n">render_order</span> <span class="o">=</span> <span class="mi">1</span>
+            <span class="c1"># fury.actor.line anchors the actor at its first point, which would</span>
+            <span class="c1"># shift these already-absolute vertices.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_roi_preview</span><span class="o">.</span><span class="n">local</span><span class="o">.</span><span class="n">position</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_roi_preview</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">request_refresh</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_add_drawn_roi</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">,</span> <span class="n">mask</span><span class="p">,</span> <span class="n">outline</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Add a finished stroke as an ROI on the image it was drawn on.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        image : Image3D</span>
+<span class="sd">            Image whose slice was drawn on.</span>
+<span class="sd">        mask : ndarray</span>
+<span class="sd">            Binary ROI volume on the grid of ``image``.</span>
+<span class="sd">        outline : ndarray, shape (N, 3)</span>
+<span class="sd">            World polygon of the stroke.</span>
+<span class="sd">        """</span>
+        <span class="n">roi</span> <span class="o">=</span> <span class="n">ROI3D</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"drawn_roi_</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_drawn_roi_count</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">mask</span><span class="p">,</span>
+            <span class="n">affine</span><span class="o">=</span><span class="n">image</span><span class="o">.</span><span class="n">affine</span><span class="p">,</span>
+            <span class="n">color</span><span class="o">=</span><span class="nb">next</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_color_gen</span><span class="p">),</span>
+            <span class="n">render_callback</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">request_refresh</span><span class="p">,</span>
+            <span class="n">outline</span><span class="o">=</span><span class="n">outline</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_drawn_roi_count</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_add_visualization</span><span class="p">(</span><span class="n">roi</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">request_refresh</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_load_visualiations</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -2284,6 +2396,8 @@ document.write(`
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">viz</span><span class="p">,</span> <span class="n">Image3D</span><span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_image_visualizations</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">viz</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_image_visualizations</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">set_roi_drawing</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">viz</span> <span class="ow">is</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_image</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">active_image</span> <span class="o">=</span> <span class="p">(</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_image_visualizations</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
