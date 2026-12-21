@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.align &#8212; dipy 1.13.0.dev0+git20261221.533d389 documentation</title>
+    <title>dipy.workflows.align &#8212; dipy 1.13.0.dev0+git20261221.4bc0239 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=459911f6"></script>
+    <script src="../../../_static/documentation_options.js?v=fe560f48"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -904,7 +904,7 @@ document.write(`
     <span class="n">sucor</span><span class="p">,</span>
     <span class="n">sucor_bold</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.sucor_eddy</span><span class="w"> </span><span class="kn">import</span> <span class="n">eddy_correct_pair</span><span class="p">,</span> <span class="n">mean_b0_pair</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.sucor_eddy</span><span class="w"> </span><span class="kn">import</span> <span class="n">eddy_correct_pair</span><span class="p">,</span> <span class="n">eddy_correct_series</span><span class="p">,</span> <span class="n">mean_b0_pair</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.core.gradients</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">gradient_table</span><span class="p">,</span>
     <span class="n">mask_non_weighted_bvals</span><span class="p">,</span>
@@ -3054,6 +3054,137 @@ document.write(`
             <span class="sa">f</span><span class="s2">"Rotated b-vectors and b-values saved as </span><span class="si">{</span><span class="n">obvec_plus</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">obval_plus</span><span class="si">}</span><span class="s2">, "</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">obvec_minus</span><span class="si">}</span><span class="s2">, and </span><span class="si">{</span><span class="n">obval_minus</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="EddyCorrectionFlow">
+<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.align.EddyCorrectionFlow">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">EddyCorrectionFlow</span><span class="p">(</span><span class="n">Workflow</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Eddy-current, motion and susceptibility correction of one DWI series."""</span>
+
+<div class="viewcode-block" id="EddyCorrectionFlow.get_short_name">
+<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.align.EddyCorrectionFlow.get_short_name">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_short_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Short workflow name, ``'eddy'``."""</span>
+        <span class="k">return</span> <span class="s2">"eddy"</span></div>
+
+
+<div class="viewcode-block" id="EddyCorrectionFlow.run">
+<a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.align.EddyCorrectionFlow.run">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">input_files</span><span class="p">,</span>
+        <span class="n">bvalues_files</span><span class="p">,</span>
+        <span class="n">bvectors_files</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">field_file</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">field_units</span><span class="o">=</span><span class="s2">"mm"</span><span class="p">,</span>
+        <span class="n">pe_axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">pe_direction</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">eddy_iters</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="n">num_processes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">out_dir</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
+        <span class="n">out_corrected</span><span class="o">=</span><span class="s2">"eddy_corrected.nii.gz"</span><span class="p">,</span>
+        <span class="n">out_bvecs</span><span class="o">=</span><span class="s2">"eddy_corrected.bvec"</span><span class="p">,</span>
+        <span class="n">out_bvals</span><span class="o">=</span><span class="s2">"eddy_corrected.bval"</span><span class="p">,</span>
+        <span class="n">out_affine</span><span class="o">=</span><span class="s2">"eddy_affine.txt"</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Correct eddy currents, head motion and a susceptibility field.</span>
+
+<span class="sd">        Every volume is predicted from the others and corrected against its</span>
+<span class="sd">        prediction, for its eddy field, its rigid motion and the</span>
+<span class="sd">        susceptibility field together, in one interpolation</span>
+<span class="sd">        (:func:`dipy.align.sucor_eddy.eddy_correct_series`). The field can</span>
+<span class="sd">        come from ``dipy_correct_synb0_syn`` or ``dipy_correct_sucor``;</span>
+<span class="sd">        without one, only eddy currents and motion are corrected.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        input_files : string or Path</span>
+<span class="sd">            Path to the DWI series. This path may contain wildcards to</span>
+<span class="sd">            process multiple inputs at once.</span>
+<span class="sd">        bvalues_files : string or Path</span>
+<span class="sd">            Path to the b-values files.</span>
+<span class="sd">        bvectors_files : string or Path</span>
+<span class="sd">            Path to the b-vectors files.</span>
+<span class="sd">        field_file : string or Path, optional</span>
+<span class="sd">            Susceptibility field on the grid of the series: where each</span>
+<span class="sd">            corrected voxel reads the raw series, along the phase-encoding</span>
+<span class="sd">            axis, positive towards increasing voxel index.</span>
+<span class="sd">        field_units : string, optional</span>
+<span class="sd">            Units of ``field_file``: 'mm' (``dipy_correct_synb0_syn``) or</span>
+<span class="sd">            'voxels' (``dipy_correct_sucor``).</span>
+<span class="sd">        pe_axis : int, optional</span>
+<span class="sd">            Phase-encoding axis of the voxel array (0, 1 or 2). Without it</span>
+<span class="sd">            or ``pe_direction``, read from the BIDS JSON sidecar of the</span>
+<span class="sd">            series, then from its NIfTI header.</span>
+<span class="sd">        pe_direction : string, optional</span>
+<span class="sd">            Phase-encoding direction as BIDS writes it in</span>
+<span class="sd">            ``PhaseEncodingDirection``, such as 'j-'. Sets the axis in place</span>
+<span class="sd">            of ``pe_axis``.</span>
+<span class="sd">        eddy_iters : int, optional</span>
+<span class="sd">            Number of rounds in which every volume is predicted from the</span>
+<span class="sd">            others and corrected against its prediction.</span>
+<span class="sd">        num_processes : int, optional</span>
+<span class="sd">            Worker processes, one volume each. If None, as many as there are</span>
+<span class="sd">            usable CPUs.</span>
+<span class="sd">        out_dir : string or Path, optional</span>
+<span class="sd">            Output directory.</span>
+<span class="sd">        out_corrected : string, optional</span>
+<span class="sd">            Name of the corrected series.</span>
+<span class="sd">        out_bvecs : string, optional</span>
+<span class="sd">            Name of the b-vectors, rotated with their volume.</span>
+<span class="sd">        out_bvals : string, optional</span>
+<span class="sd">            Name of the b-values.</span>
+<span class="sd">        out_affine : string, optional</span>
+<span class="sd">            Name of the world transforms from the corrected grid to the raw</span>
+<span class="sd">            series, shape (4, 4, N), in the layout of ``dipy_correct_motion``.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">field_units</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"mm"</span><span class="p">,</span> <span class="s2">"voxels"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"field_units must be 'mm' or 'voxels', not </span><span class="si">{</span><span class="n">field_units</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="n">io_it</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_io_iterator</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">dwi</span><span class="p">,</span> <span class="n">bval</span><span class="p">,</span> <span class="n">bvec</span><span class="p">,</span> <span class="n">ocorrected</span><span class="p">,</span> <span class="n">obvecs</span><span class="p">,</span> <span class="n">obvals</span><span class="p">,</span> <span class="n">oaffine</span> <span class="ow">in</span> <span class="n">io_it</span><span class="p">:</span>
+            <span class="n">axis</span><span class="p">,</span> <span class="n">source</span> <span class="o">=</span> <span class="n">resolve_phase_encoding_axis</span><span class="p">(</span>
+                <span class="n">pe_axis</span><span class="o">=</span><span class="n">pe_axis</span><span class="p">,</span> <span class="n">pe_direction</span><span class="o">=</span><span class="n">pe_direction</span><span class="p">,</span> <span class="n">nifti_paths</span><span class="o">=</span><span class="p">[</span><span class="n">dwi</span><span class="p">]</span>
+            <span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phase-encoding axis </span><span class="si">{</span><span class="n">axis</span><span class="si">}</span><span class="s2">, from </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">img</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">dwi</span><span class="p">)</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">img</span><span class="o">.</span><span class="n">dataobj</span><span class="p">)</span>
+            <span class="n">bvals</span><span class="p">,</span> <span class="n">bvecs</span> <span class="o">=</span> <span class="n">read_bvals_bvecs</span><span class="p">(</span><span class="n">bval</span><span class="p">,</span> <span class="n">bvec</span><span class="p">)</span>
+            <span class="n">field</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">field_file</span><span class="p">:</span>
+                <span class="n">field_img</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">field_file</span><span class="p">)</span>
+                <span class="n">_check_same_grid</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="n">field_img</span><span class="p">)</span>
+                <span class="n">field</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">field_img</span><span class="o">.</span><span class="n">dataobj</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">field_units</span> <span class="o">==</span> <span class="s2">"mm"</span><span class="p">:</span>
+                    <span class="n">field</span> <span class="o">=</span> <span class="n">field</span> <span class="o">/</span> <span class="n">nib</span><span class="o">.</span><span class="n">affines</span><span class="o">.</span><span class="n">voxel_sizes</span><span class="p">(</span><span class="n">img</span><span class="o">.</span><span class="n">affine</span><span class="p">)[</span><span class="n">axis</span><span class="p">]</span>
+
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Eddy-current and motion correction, </span><span class="si">{</span><span class="n">eddy_iters</span><span class="si">}</span><span class="s2"> rounds"</span><span class="p">)</span>
+            <span class="n">corrected</span><span class="p">,</span> <span class="n">bvecs_rot</span><span class="p">,</span> <span class="n">info</span> <span class="o">=</span> <span class="n">eddy_correct_series</span><span class="p">(</span>
+                <span class="n">data</span><span class="p">,</span>
+                <span class="n">bvals</span><span class="p">,</span>
+                <span class="n">bvecs</span><span class="p">,</span>
+                <span class="n">field</span><span class="p">,</span>
+                <span class="n">axis</span><span class="p">,</span>
+                <span class="n">affine</span><span class="o">=</span><span class="n">img</span><span class="o">.</span><span class="n">affine</span><span class="p">,</span>
+                <span class="n">n_iter</span><span class="o">=</span><span class="n">eddy_iters</span><span class="p">,</span>
+                <span class="n">num_processes</span><span class="o">=</span><span class="n">num_processes</span><span class="p">,</span>
+                <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">save_nifti</span><span class="p">(</span><span class="n">ocorrected</span><span class="p">,</span> <span class="n">corrected</span><span class="p">,</span> <span class="n">img</span><span class="o">.</span><span class="n">affine</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">savetxt</span><span class="p">(</span><span class="n">obvecs</span><span class="p">,</span> <span class="n">bvecs_rot</span><span class="p">,</span> <span class="n">fmt</span><span class="o">=</span><span class="s2">"</span><span class="si">%.8f</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">savetxt</span><span class="p">(</span><span class="n">obvals</span><span class="p">,</span> <span class="n">bvals</span><span class="p">[</span><span class="kc">None</span><span class="p">],</span> <span class="n">fmt</span><span class="o">=</span><span class="s2">"</span><span class="si">%g</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">affines</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="s2">"affines"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">oaffine</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">outfile</span><span class="p">:</span>
+                <span class="n">outfile</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">"# Array shape: </span><span class="si">{</span><span class="n">affines</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">affine_slice</span> <span class="ow">in</span> <span class="n">affines</span><span class="p">:</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">savetxt</span><span class="p">(</span><span class="n">outfile</span><span class="p">,</span> <span class="n">affine_slice</span><span class="p">,</span> <span class="n">fmt</span><span class="o">=</span><span class="s2">"</span><span class="si">%-12.6f</span><span class="s2">"</span><span class="p">)</span>
+                    <span class="n">outfile</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="s2">"# New slice</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Corrected series saved as </span><span class="si">{</span><span class="n">ocorrected</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
+</div>
 
 </pre></div>
 

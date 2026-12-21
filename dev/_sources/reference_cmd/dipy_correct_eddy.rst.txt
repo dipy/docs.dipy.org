@@ -1,0 +1,118 @@
+.. dipy_correct_eddy:
+
+=================
+dipy_correct_eddy
+=================
+
+Synopsis
+--------
+
+Correct eddy currents, head motion and a susceptibility field.
+
+Every volume is predicted from the others and corrected against its
+prediction, for its eddy field, its rigid motion and the
+susceptibility field together, in one interpolation
+(:func:`dipy.align.sucor_eddy.eddy_correct_series`). The field can
+come from ``dipy_correct_synb0_syn`` or ``dipy_correct_sucor``;
+without one, only eddy currents and motion are corrected.
+
+Usage
+-----
+
+.. code-block:: bash
+
+    dipy_correct_eddy [OPTIONS] input_files bvalues_files bvectors_files
+
+Input Parameters
+----------------
+
+* ``input_files``
+
+  Path to the DWI series. This path may contain wildcards to
+  process multiple inputs at once.
+
+* ``bvalues_files``
+
+  Path to the b-values files.
+
+* ``bvectors_files``
+
+  Path to the b-vectors files.
+
+General Options
+---------------
+
+* ``--field_file``
+
+  Susceptibility field on the grid of the series: where each
+  corrected voxel reads the raw series, along the phase-encoding
+  axis, positive towards increasing voxel index.
+  (default: None)
+
+* ``--field_units``
+
+  Units of ``field_file``: 'mm' (``dipy_correct_synb0_syn``) or
+  'voxels' (``dipy_correct_sucor``).
+  (default: mm)
+
+* ``--pe_axis``
+
+  Phase-encoding axis of the voxel array (0, 1 or 2). Without it
+  or ``pe_direction``, read from the BIDS JSON sidecar of the
+  series, then from its NIfTI header.
+  (default: None)
+
+* ``--pe_direction``
+
+  Phase-encoding direction as BIDS writes it in
+  ``PhaseEncodingDirection``, such as 'j-'. Sets the axis in place
+  of ``pe_axis``.
+  (default: None)
+
+* ``--eddy_iters``
+
+  Number of rounds in which every volume is predicted from the
+  others and corrected against its prediction.
+  (default: 2)
+
+* ``--num_processes``
+
+  Worker processes, one volume each. If None, as many as there are
+  usable CPUs.
+  (default: None)
+
+Output Options
+--------------
+
+* ``--out_dir``
+
+  Output directory.
+  (default:  current directory)
+
+* ``--out_corrected``
+
+  Name of the corrected series.
+  (default: eddy_corrected.nii.gz)
+
+* ``--out_bvecs``
+
+  Name of the b-vectors, rotated with their volume.
+  (default: eddy_corrected.bvec)
+
+* ``--out_bvals``
+
+  Name of the b-values.
+  (default: eddy_corrected.bval)
+
+* ``--out_affine``
+
+  Name of the world transforms from the corrected grid to the raw
+  series, shape (4, 4, N), in the layout of ``dipy_correct_motion``.
+  (default: eddy_affine.txt)
+
+References
+----------
+
+.. footbibliography::
+
+Garyfallidis, E., M. Brett, B. Amirbekian, A. Rokem, S. Van Der Walt, M. Descoteaux, and I. Nimmo-Smith. Dipy, a library for the analysis of diffusion MRI data. Frontiers in Neuroinformatics, 1-18, 2014.

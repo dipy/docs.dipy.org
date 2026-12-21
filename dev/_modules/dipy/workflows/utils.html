@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.utils &#8212; dipy 1.13.0.dev0+git20261221.533d389 documentation</title>
+    <title>dipy.workflows.utils &#8212; dipy 1.13.0.dev0+git20261221.4bc0239 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=459911f6"></script>
+    <script src="../../../_static/documentation_options.js?v=fe560f48"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -1084,7 +1084,7 @@ document.write(`
 <div class="viewcode-block" id="resolve_phase_encoding_axis">
 <a class="viewcode-back" href="../../../reference/dipy.workflows.html#dipy.workflows.utils.resolve_phase_encoding_axis">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">resolve_phase_encoding_axis</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">pe_axis</span><span class="p">,</span> <span class="n">pe_direction</span><span class="p">,</span> <span class="n">nifti_paths</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Resolve the phase-encoding axis of an opposite-PE pair and its source.</span>
+<span class="w">    </span><span class="sd">"""Resolve the phase-encoding axis of an image or an opposite-PE pair.</span>
 
 <span class="sd">    Checks in order: ``pe_direction``, ``pe_axis``, the JSON sidecars of the</span>
 <span class="sd">    images, and their NIfTI headers. Sidecars that give both images the same</span>
@@ -1097,7 +1097,7 @@ document.write(`
 <span class="sd">    pe_direction : str or None</span>
 <span class="sd">        BIDS ``PhaseEncodingDirection`` given by the user.</span>
 <span class="sd">    nifti_paths : sequence of str or Path</span>
-<span class="sd">        The images of one opposite-PE pair.</span>
+<span class="sd">        One image, or the two images of an opposite-PE pair.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -1118,11 +1118,12 @@ document.write(`
 <span class="sd">    sidecar_pe_axis : Read the phase-encoding axis from a JSON sidecar.</span>
 <span class="sd">    """</span>
     <span class="n">names</span> <span class="o">=</span> <span class="s2">" and "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">nifti_paths</span><span class="p">)</span>
-    <span class="n">plus_dir</span><span class="p">,</span> <span class="n">minus_dir</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">directions</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">sidecar_metadata</span><span class="p">(</span><span class="n">nifti_path</span><span class="o">=</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PhaseEncodingDirection"</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">nifti_paths</span>
-    <span class="p">)</span>
-    <span class="k">if</span> <span class="n">plus_dir</span> <span class="ow">and</span> <span class="n">plus_dir</span> <span class="o">==</span> <span class="n">minus_dir</span><span class="p">:</span>
+    <span class="p">]</span>
+    <span class="n">plus_dir</span> <span class="o">=</span> <span class="n">directions</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">directions</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">plus_dir</span> <span class="ow">and</span> <span class="n">plus_dir</span> <span class="o">==</span> <span class="n">directions</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"The sidecars of </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2"> give the same phase-encoding direction "</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">plus_dir</span><span class="si">!r}</span><span class="s2">; SUCOR needs opposite polarities."</span>

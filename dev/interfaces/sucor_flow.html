@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Susceptibility Distortion Correction with Reversed PE (SUCOR) &#8212; dipy 1.13.0.dev0+git20261221.533d389 documentation</title>
+    <title>Susceptibility Distortion Correction with Reversed PE (SUCOR) &#8212; dipy 1.13.0.dev0+git20261221.4bc0239 documentation</title>
   
   
   
@@ -45,7 +45,7 @@
   
 <link rel="stylesheet" href="../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../_static/documentation_options.js?v=459911f6"></script>
+    <script src="../_static/documentation_options.js?v=fe560f48"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -993,6 +993,28 @@ acquisitions. The b-vectors are read and written in the convention of <code clas
 files: along the voxel axes of the image, with the first component negated
 when the determinant of the image affine is positive. The volumes are corrected in parallel processes,
 <code class="docutils literal notranslate"><span class="pre">--num_threads</span></code> of them.</p>
+</section>
+<section id="without-an-opposite-pe-series">
+<h3>Without an opposite-PE series<a class="headerlink" href="#without-an-opposite-pe-series" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">dipy_correct_eddy</span></code> runs the same eddy-current and motion correction on a
+single series, with a susceptibility field estimated elsewhere, again in one
+interpolation. With a T1-weighted image, estimate the field with
+<code class="docutils literal notranslate"><span class="pre">dipy_correct_synb0_syn</span></code>, which saves it in mm along PE, then apply it with
+the eddy correction:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">dipy_correct_synb0_syn</span> <span class="n">dwi</span><span class="o">.</span><span class="n">nii</span><span class="o">.</span><span class="n">gz</span> <span class="n">t1</span><span class="o">.</span><span class="n">nii</span><span class="o">.</span><span class="n">gz</span> <span class="o">--</span><span class="n">pe_direction</span> <span class="n">j</span><span class="o">-</span> \
+    <span class="o">--</span><span class="n">bvalues_files</span> <span class="n">dwi</span><span class="o">.</span><span class="n">bval</span> <span class="o">--</span><span class="n">out_dir</span> <span class="n">synb0_output</span>
+<span class="n">dipy_correct_eddy</span> <span class="n">dwi</span><span class="o">.</span><span class="n">nii</span><span class="o">.</span><span class="n">gz</span> <span class="n">dwi</span><span class="o">.</span><span class="n">bval</span> <span class="n">dwi</span><span class="o">.</span><span class="n">bvec</span> \
+    <span class="o">--</span><span class="n">field_file</span> <span class="n">synb0_output</span><span class="o">/</span><span class="n">field</span><span class="o">.</span><span class="n">nii</span><span class="o">.</span><span class="n">gz</span> <span class="o">--</span><span class="n">pe_direction</span> <span class="n">j</span><span class="o">-</span> \
+    <span class="o">--</span><span class="n">out_dir</span> <span class="n">eddy_output</span>
+</pre></div>
+</div>
+<p>A field of <code class="docutils literal notranslate"><span class="pre">dipy_correct_sucor</span></code>, in voxels, takes <code class="docutils literal notranslate"><span class="pre">--field_units</span> <span class="pre">voxels</span></code>.
+Without <code class="docutils literal notranslate"><span class="pre">--field_file</span></code>, only eddy currents and motion are corrected. The
+phase-encoding axis is read as <code class="docutils literal notranslate"><span class="pre">dipy_correct_sucor</span></code> reads it. The outputs
+are the corrected series <code class="docutils literal notranslate"><span class="pre">eddy_corrected.nii.gz</span></code>, its rotated b-vectors and
+b-values <code class="docutils literal notranslate"><span class="pre">eddy_corrected.bvec</span></code> / <code class="docutils literal notranslate"><span class="pre">eddy_corrected.bval</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">eddy_affine.txt</span></code>, the rigid transform of each volume in the layout of
+<code class="docutils literal notranslate"><span class="pre">dipy_correct_motion</span></code>.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">preprocessing</span></code> and <code class="docutils literal notranslate"><span class="pre">full</span></code> pipelines of <code class="docutils literal notranslate"><span class="pre">dipy_auto</span></code> run the
 susceptibility correction, without <code class="docutils literal notranslate"><span class="pre">--eddy</span></code>, when an opposite-PE image is
 given, and <code class="docutils literal notranslate"><span class="pre">dipy_correct_synb0_syn</span></code> when only a T1 image is. For data without one,
@@ -1144,6 +1166,7 @@ Results on a GPU agree with the CPU’s to rounding.</p></li>
     <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#diffusion-mri">Diffusion MRI</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eddy-currents-and-motion">Eddy currents and motion</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#without-an-opposite-pe-series">Without an opposite-PE series</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#functional-mri">Functional MRI</a></li>

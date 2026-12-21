@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.align.sucor_eddy &#8212; dipy 1.13.0.dev0+git20261221.533d389 documentation</title>
+    <title>dipy.align.sucor_eddy &#8212; dipy 1.13.0.dev0+git20261221.4bc0239 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=459911f6"></script>
+    <script src="../../../_static/documentation_options.js?v=fe560f48"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -2116,6 +2116,8 @@ document.write(`
 <span class="sd">        Rotation of its b-vector (``_bvec_rotation``).</span>
 <span class="sd">    mean_eddy : float</span>
 <span class="sd">        Mean absolute eddy displacement, in voxels.</span>
+<span class="sd">    motion : ndarray, shape (4, 4)</span>
+<span class="sd">        Voxel transform from the output grid to the raw volume.</span>
 <span class="sd">    """</span>
     <span class="n">pe</span><span class="p">,</span> <span class="n">affine</span><span class="p">,</span> <span class="n">prealign</span> <span class="o">=</span> <span class="n">c</span><span class="p">[</span><span class="s2">"pe_axis"</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="s2">"affine"</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="s2">"prealign"</span><span class="p">]</span>
     <span class="n">susc</span><span class="p">,</span> <span class="n">grad</span> <span class="o">=</span> <span class="n">_context_fields</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
@@ -2137,8 +2139,9 @@ document.write(`
     <span class="k">else</span><span class="p">:</span>
         <span class="n">A_vox</span> <span class="o">=</span> <span class="n">prealign</span>  <span class="c1"># None: identity</span>
     <span class="n">R</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span> <span class="k">if</span> <span class="n">A_vox</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_bvec_rotation</span><span class="p">(</span><span class="n">A_vox</span><span class="p">,</span> <span class="n">affine</span><span class="p">)</span>
+    <span class="n">motion</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span> <span class="k">if</span> <span class="n">A_vox</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">A_vox</span>
     <span class="k">if</span> <span class="n">b0</span><span class="p">:</span>  <span class="c1"># no diffusion gradient, no eddy field</span>
-        <span class="k">return</span> <span class="n">_joint_resample</span><span class="p">(</span><span class="n">raw_v</span><span class="p">,</span> <span class="n">susc</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">A_vox</span><span class="p">,</span> <span class="n">pe</span><span class="p">),</span> <span class="n">R</span><span class="p">,</span> <span class="mf">0.0</span>
+        <span class="k">return</span> <span class="n">_joint_resample</span><span class="p">(</span><span class="n">raw_v</span><span class="p">,</span> <span class="n">susc</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">A_vox</span><span class="p">,</span> <span class="n">pe</span><span class="p">),</span> <span class="n">R</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">motion</span>
     <span class="n">sc</span> <span class="o">=</span> <span class="n">_joint_resample</span><span class="p">(</span>
         <span class="n">raw_v</span><span class="p">,</span> <span class="n">susc</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">A_vox</span><span class="p">,</span> <span class="n">pe</span>
     <span class="p">)</span>  <span class="c1"># rigid+susceptibility for eddy fit</span>
@@ -2150,7 +2153,7 @@ document.write(`
     <span class="n">corrected_v</span> <span class="o">=</span> <span class="n">_joint_resample</span><span class="p">(</span>
         <span class="n">raw_v</span><span class="p">,</span> <span class="n">susc</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">A_vox</span><span class="p">,</span> <span class="n">pe</span><span class="p">,</span> <span class="n">eddy</span><span class="o">=</span><span class="n">eddy_vol</span><span class="p">,</span> <span class="n">eddy_grad</span><span class="o">=</span><span class="n">eddy_grad</span>
     <span class="p">)</span>
-    <span class="k">return</span> <span class="n">corrected_v</span><span class="p">,</span> <span class="n">R</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">eddy_field</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
+    <span class="k">return</span> <span class="n">corrected_v</span><span class="p">,</span> <span class="n">R</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">eddy_field</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span> <span class="n">motion</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_correct_volume_in_worker</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">sh</span><span class="o">=</span><span class="n">_POOL</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="n">_VOL_CTX</span><span class="p">):</span>
@@ -2175,13 +2178,15 @@ document.write(`
 <span class="sd">        Gradient-vector rotation matrix for volume ``v``.</span>
 <span class="sd">    mean_u : float</span>
 <span class="sd">        Mean absolute eddy displacement in voxels.</span>
+<span class="sd">    motion : ndarray, shape (4, 4)</span>
+<span class="sd">        Voxel transform from the output grid to the raw volume.</span>
 <span class="sd">    """</span>
     <span class="n">sc0_d</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">sh</span><span class="p">[</span><span class="s2">"sc0_d"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sh</span><span class="p">[</span><span class="s2">"sc0_d"</span><span class="p">][</span><span class="n">v</span><span class="p">]</span>
-    <span class="n">corrected_v</span><span class="p">,</span> <span class="n">R</span><span class="p">,</span> <span class="n">mean_u</span> <span class="o">=</span> <span class="n">_correct_volume</span><span class="p">(</span>
+    <span class="n">corrected_v</span><span class="p">,</span> <span class="n">R</span><span class="p">,</span> <span class="n">mean_u</span><span class="p">,</span> <span class="n">motion</span> <span class="o">=</span> <span class="n">_correct_volume</span><span class="p">(</span>
         <span class="n">ctx</span><span class="p">,</span> <span class="n">sh</span><span class="p">[</span><span class="s2">"series"</span><span class="p">][</span><span class="o">...</span><span class="p">,</span> <span class="n">v</span><span class="p">],</span> <span class="n">sh</span><span class="p">[</span><span class="s2">"pred"</span><span class="p">][</span><span class="n">v</span><span class="p">],</span> <span class="n">sc0_d</span><span class="p">,</span> <span class="n">ctx</span><span class="p">[</span><span class="s2">"is_b0"</span><span class="p">][</span><span class="n">v</span><span class="p">]</span>
     <span class="p">)</span>
     <span class="n">sh</span><span class="p">[</span><span class="s2">"corrected"</span><span class="p">][</span><span class="o">...</span><span class="p">,</span> <span class="n">v</span><span class="p">]</span> <span class="o">=</span> <span class="n">corrected_v</span>  <span class="c1"># cast to float32 on assignment</span>
-    <span class="k">return</span> <span class="n">v</span><span class="p">,</span> <span class="n">R</span><span class="p">,</span> <span class="n">mean_u</span>
+    <span class="k">return</span> <span class="n">v</span><span class="p">,</span> <span class="n">R</span><span class="p">,</span> <span class="n">mean_u</span><span class="p">,</span> <span class="n">motion</span>
 
 
 <div class="viewcode-block" id="eddy_correct_series">
@@ -2265,7 +2270,9 @@ document.write(`
 <span class="sd">    info : dict</span>
 <span class="sd">        ``iter_updates`` (mean absolute eddy displacement of every round),</span>
 <span class="sd">        ``hyper`` (fitted Gaussian-process parameters), ``timing``,</span>
-<span class="sd">        ``n_workers`` and ``field_model``.</span>
+<span class="sd">        ``n_workers``, ``field_model`` and ``affines``, shape (N, 4, 4): the</span>
+<span class="sd">        world transform of each volume from the corrected grid to the raw</span>
+<span class="sd">        series in the last round, as ``motion_correction`` returns them.</span>
 
 <span class="sd">    See Also</span>
 <span class="sd">    --------</span>
@@ -2404,7 +2411,9 @@ document.write(`
                         <span class="n">_correct_volume_in_worker</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">sh</span><span class="o">=</span><span class="n">state</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">volumes</span>
                     <span class="p">]</span>
             <span class="n">upd</span> <span class="o">=</span> <span class="mf">0.0</span>
-            <span class="k">for</span> <span class="n">v</span><span class="p">,</span> <span class="n">R</span><span class="p">,</span> <span class="n">mean_u</span> <span class="ow">in</span> <span class="n">res</span><span class="p">:</span>
+            <span class="n">affines</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">v</span><span class="p">,</span> <span class="n">R</span><span class="p">,</span> <span class="n">mean_u</span><span class="p">,</span> <span class="n">motion</span> <span class="ow">in</span> <span class="n">res</span><span class="p">:</span>
+                <span class="n">affines</span><span class="p">[</span><span class="n">v</span><span class="p">]</span> <span class="o">=</span> <span class="n">affine</span> <span class="o">@</span> <span class="n">motion</span> <span class="o">@</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">affine</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">bvecs</span><span class="p">[:,</span> <span class="n">v</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">1e-6</span><span class="p">:</span>
                     <span class="n">bvecs_rot</span><span class="p">[:,</span> <span class="n">v</span><span class="p">]</span> <span class="o">=</span> <span class="n">R</span> <span class="o">@</span> <span class="n">bvecs</span><span class="p">[:,</span> <span class="n">v</span><span class="p">]</span>
                 <span class="n">upd</span> <span class="o">+=</span> <span class="n">mean_u</span>
@@ -2432,6 +2441,7 @@ document.write(`
             <span class="n">_POOL_LOCK</span><span class="o">.</span><span class="n">release</span><span class="p">()</span>
         <span class="n">blocks</span><span class="o">.</span><span class="n">release</span><span class="p">()</span>
     <span class="n">info</span><span class="p">[</span><span class="s2">"hyper"</span><span class="p">]</span> <span class="o">=</span> <span class="n">hyper</span>
+    <span class="n">info</span><span class="p">[</span><span class="s2">"affines"</span><span class="p">]</span> <span class="o">=</span> <span class="n">affines</span>
     <span class="k">return</span> <span class="n">corrected</span><span class="p">,</span> <span class="n">bvecs_rot</span><span class="p">,</span> <span class="n">info</span></div>
 
 
