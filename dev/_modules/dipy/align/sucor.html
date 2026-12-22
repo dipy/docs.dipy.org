@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.align.sucor &#8212; dipy 1.13.0.dev0+git20261222.b26e400 documentation</title>
+    <title>dipy.align.sucor &#8212; dipy 1.13.0.dev0+git20261222.eb5a216 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=0c7f4f30"></script>
+    <script src="../../../_static/documentation_options.js?v=8e6cc3e3"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -942,6 +942,7 @@ document.write(`
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align</span><span class="w"> </span><span class="kn">import</span> <span class="n">sucor_webgpu</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.align.sucor_kernels</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">cdf_lines</span><span class="p">,</span>
+    <span class="n">inverse_cdf_lines</span><span class="p">,</span>
     <span class="n">ssd_grad</span><span class="p">,</span>
     <span class="n">ssd_grad_motion</span><span class="p">,</span>
     <span class="n">upsample_trilinear</span><span class="p">,</span>
@@ -1291,65 +1292,11 @@ document.write(`
     <span class="k">return</span> <span class="n">cdf</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_row_offsets</span><span class="p">(</span><span class="n">cdf_last</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Compute strictly increasing row offsets for batched ``searchsorted``.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    cdf_last : ndarray, shape (N,)</span>
-<span class="sd">        Total mass (last CDF entry) of each PE line.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    ndarray, shape (N,), float64</span>
-<span class="sd">        Per-row offsets separating consecutive rows in the raveled CDF.</span>
-<span class="sd">    """</span>
-    <span class="n">offsets</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">cdf_last</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">cdf_last</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="n">offsets</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">cdf_last</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mf">1.0</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">offsets</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_inverse_cdf_batch</span><span class="p">(</span><span class="n">cdf</span><span class="p">,</span> <span class="n">masses</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">eps</span><span class="p">,</span> <span class="n">offsets</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Evaluate the batched generalized inverse CDF via offset ``searchsorted``.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    cdf : ndarray, shape (N, n + 1)</span>
-<span class="sd">        Row-wise cumulative distribution functions.</span>
-<span class="sd">    masses : ndarray, shape (N, m)</span>
-<span class="sd">        Query cumulative masses per row.</span>
-<span class="sd">    edges : ndarray, shape (n + 1,)</span>
-<span class="sd">        Voxel-edge coordinates corresponding to columns of ``cdf``.</span>
-<span class="sd">    eps : float</span>
-<span class="sd">        Numerical floor avoiding division by zero in flat CDF segments.</span>
-<span class="sd">    offsets : ndarray, shape (N,)</span>
-<span class="sd">        Row offsets from :func:`_row_offsets`; passing the full-batch offsets</span>
-<span class="sd">        makes blocked execution bit-identical to unblocked execution.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    ndarray, shape (N, m), float64</span>
-<span class="sd">        Interpolated coordinate for each query mass.</span>
-<span class="sd">    """</span>
-    <span class="n">N</span><span class="p">,</span> <span class="n">n_plus_1</span> <span class="o">=</span> <span class="n">cdf</span><span class="o">.</span><span class="n">shape</span>
-    <span class="n">m</span> <span class="o">=</span> <span class="n">masses</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-
-    <span class="n">masses</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">masses</span><span class="p">,</span> <span class="n">cdf</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">],</span> <span class="n">cdf</span><span class="p">[:,</span> <span class="o">-</span><span class="mi">1</span><span class="p">:])</span>
-
-    <span class="n">cdf_flat</span> <span class="o">=</span> <span class="p">(</span><span class="n">cdf</span> <span class="o">+</span> <span class="n">offsets</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
-    <span class="n">masses_flat</span> <span class="o">=</span> <span class="p">(</span><span class="n">masses</span> <span class="o">+</span> <span class="n">offsets</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
-
-    <span class="n">idx_r_flat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">cdf_flat</span><span class="p">,</span> <span class="n">masses_flat</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">)</span>
-    <span class="n">row_starts</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">N</span><span class="p">)</span> <span class="o">*</span> <span class="n">n_plus_1</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
-    <span class="n">idx_r</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">idx_r_flat</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">m</span><span class="p">)</span> <span class="o">-</span> <span class="n">row_starts</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">n_plus_1</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
-    <span class="n">idx_l</span> <span class="o">=</span> <span class="n">idx_r</span> <span class="o">-</span> <span class="mi">1</span>
-
-    <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">N</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
-    <span class="n">m_l</span> <span class="o">=</span> <span class="n">cdf</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">idx_l</span><span class="p">]</span>
-    <span class="n">m_r</span> <span class="o">=</span> <span class="n">cdf</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">idx_r</span><span class="p">]</span>
-    <span class="n">w</span> <span class="o">=</span> <span class="p">(</span><span class="n">masses</span> <span class="o">-</span> <span class="n">m_l</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">m_r</span> <span class="o">-</span> <span class="n">m_l</span><span class="p">,</span> <span class="n">eps</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">edges</span><span class="p">[</span><span class="n">idx_l</span><span class="p">]</span> <span class="o">+</span> <span class="n">w</span> <span class="o">*</span> <span class="p">(</span><span class="n">edges</span><span class="p">[</span><span class="n">idx_r</span><span class="p">]</span> <span class="o">-</span> <span class="n">edges</span><span class="p">[</span><span class="n">idx_l</span><span class="p">])</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_inverse_cdf_batch</span><span class="p">(</span><span class="n">cdf</span><span class="p">,</span> <span class="n">masses</span><span class="p">,</span> <span class="n">eps</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Invert each PE line's CDF at the masses of an equal-mass CDF."""</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">masses</span><span class="p">)</span>
+    <span class="n">inverse_cdf_lines</span><span class="p">(</span><span class="n">cdf</span><span class="p">,</span> <span class="n">masses</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">eps</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pushforward_batch</span><span class="p">(</span><span class="n">rho</span><span class="p">,</span> <span class="n">mapped_edges</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">eps</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">):</span>
@@ -1660,10 +1607,6 @@ document.write(`
 <span class="k">def</span><span class="w"> </span><span class="nf">_column_ot_blocks</span><span class="p">(</span><span class="n">a_lines</span><span class="p">,</span> <span class="n">b_lines</span><span class="p">,</span> <span class="n">idx_v</span><span class="p">,</span> <span class="n">ma_v</span><span class="p">,</span> <span class="n">mb_v</span><span class="p">,</span> <span class="n">mbar</span><span class="p">,</span> <span class="n">line_conf</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">eps</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Compute Stage-2 optimal-transport displacements on threaded line blocks.</span>
 
-<span class="sd">    Every operation is per line except the row offsets of</span>
-<span class="sd">    :func:`_inverse_cdf_batch`, which are computed across the entire batch</span>
-<span class="sd">    first so the result is independent of block boundaries and thread count.</span>
-
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    a_lines, b_lines : ndarray, shape (N, n)</span>
@@ -1690,23 +1633,15 @@ document.write(`
     <span class="n">cuts</span> <span class="o">=</span> <span class="n">_cuts</span><span class="p">(</span><span class="n">nv</span><span class="p">,</span> <span class="n">nb</span><span class="p">)</span>
     <span class="n">blocks</span> <span class="o">=</span> <span class="p">[</span><span class="nb">slice</span><span class="p">(</span><span class="n">cuts</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">cuts</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nb</span><span class="p">)</span> <span class="k">if</span> <span class="n">cuts</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">cuts</span><span class="p">[</span><span class="n">i</span><span class="p">]]</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">cdfs</span><span class="p">(</span><span class="n">sl</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">transport</span><span class="p">(</span><span class="n">sl</span><span class="p">):</span>
         <span class="c1"># both arms scaled to the line's mean mass, and their CDFs</span>
         <span class="n">ra</span> <span class="o">=</span> <span class="n">a_lines</span><span class="p">[</span><span class="n">idx_v</span><span class="p">[</span><span class="n">sl</span><span class="p">]]</span> <span class="o">*</span> <span class="p">(</span><span class="n">mbar</span><span class="p">[</span><span class="n">sl</span><span class="p">]</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">ma_v</span><span class="p">[</span><span class="n">sl</span><span class="p">],</span> <span class="n">eps</span><span class="p">))[:,</span> <span class="kc">None</span><span class="p">]</span>
         <span class="n">rb</span> <span class="o">=</span> <span class="n">b_lines</span><span class="p">[</span><span class="n">idx_v</span><span class="p">[</span><span class="n">sl</span><span class="p">]]</span> <span class="o">*</span> <span class="p">(</span><span class="n">mbar</span><span class="p">[</span><span class="n">sl</span><span class="p">]</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">mb_v</span><span class="p">[</span><span class="n">sl</span><span class="p">],</span> <span class="n">eps</span><span class="p">))[:,</span> <span class="kc">None</span><span class="p">]</span>
-        <span class="k">return</span> <span class="n">ra</span><span class="p">,</span> <span class="n">rb</span><span class="p">,</span> <span class="n">_cdf_batch</span><span class="p">(</span><span class="n">ra</span><span class="p">),</span> <span class="n">_cdf_batch</span><span class="p">(</span><span class="n">rb</span><span class="p">)</span>
+        <span class="n">fa</span><span class="p">,</span> <span class="n">fb</span> <span class="o">=</span> <span class="n">_cdf_batch</span><span class="p">(</span><span class="n">ra</span><span class="p">),</span> <span class="n">_cdf_batch</span><span class="p">(</span><span class="n">rb</span><span class="p">)</span>
 
-    <span class="n">first</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">cdfs</span><span class="p">,</span> <span class="n">blocks</span><span class="p">))</span>
-    <span class="n">off_a</span> <span class="o">=</span> <span class="n">_row_offsets</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">f</span><span class="p">[</span><span class="mi">2</span><span class="p">][:,</span> <span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">first</span><span class="p">]))</span>
-    <span class="n">off_b</span> <span class="o">=</span> <span class="n">_row_offsets</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">f</span><span class="p">[</span><span class="mi">3</span><span class="p">][:,</span> <span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">first</span><span class="p">]))</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">rest</span><span class="p">(</span><span class="n">k</span><span class="p">):</span>
-        <span class="n">sl</span> <span class="o">=</span> <span class="n">blocks</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
-        <span class="n">ra</span><span class="p">,</span> <span class="n">rb</span><span class="p">,</span> <span class="n">fa</span><span class="p">,</span> <span class="n">fb</span> <span class="o">=</span> <span class="n">first</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
-        <span class="n">oa</span><span class="p">,</span> <span class="n">ob</span> <span class="o">=</span> <span class="n">off_a</span><span class="p">[</span><span class="n">sl</span><span class="p">],</span> <span class="n">off_b</span><span class="p">[</span><span class="n">sl</span><span class="p">]</span>
         <span class="c1"># transport maps between the arms, and the density halfway along them</span>
-        <span class="n">t_ab</span> <span class="o">=</span> <span class="n">_inverse_cdf_batch</span><span class="p">(</span><span class="n">fb</span><span class="p">,</span> <span class="n">fa</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">eps</span><span class="p">,</span> <span class="n">ob</span><span class="p">)</span>
-        <span class="n">t_ba</span> <span class="o">=</span> <span class="n">_inverse_cdf_batch</span><span class="p">(</span><span class="n">fa</span><span class="p">,</span> <span class="n">fb</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">eps</span><span class="p">,</span> <span class="n">oa</span><span class="p">)</span>
+        <span class="n">t_ab</span> <span class="o">=</span> <span class="n">_inverse_cdf_batch</span><span class="p">(</span><span class="n">fb</span><span class="p">,</span> <span class="n">fa</span><span class="p">,</span> <span class="n">eps</span><span class="p">)</span>
+        <span class="n">t_ba</span> <span class="o">=</span> <span class="n">_inverse_cdf_batch</span><span class="p">(</span><span class="n">fa</span><span class="p">,</span> <span class="n">fb</span><span class="p">,</span> <span class="n">eps</span><span class="p">)</span>
         <span class="n">edges_row</span> <span class="o">=</span> <span class="n">edges</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">rho_mid</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span>
             <span class="n">_pushforward_batch</span><span class="p">(</span><span class="n">ra</span><span class="p">,</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">edges_row</span> <span class="o">+</span> <span class="n">t_ab</span><span class="p">),</span> <span class="n">eps</span><span class="o">=</span><span class="n">eps</span><span class="p">)</span>
@@ -1718,14 +1653,14 @@ document.write(`
         <span class="c1"># the field: half the difference of the maps from the midpoint to</span>
         <span class="c1"># each arm</span>
         <span class="n">fm</span> <span class="o">=</span> <span class="n">_cdf_batch</span><span class="p">(</span><span class="n">rho_mid</span><span class="p">)</span>
-        <span class="n">s_to_a</span> <span class="o">=</span> <span class="n">_inverse_cdf_batch</span><span class="p">(</span><span class="n">fa</span><span class="p">,</span> <span class="n">fm</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">eps</span><span class="p">,</span> <span class="n">oa</span><span class="p">)</span>
-        <span class="n">s_to_b</span> <span class="o">=</span> <span class="n">_inverse_cdf_batch</span><span class="p">(</span><span class="n">fb</span><span class="p">,</span> <span class="n">fm</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">eps</span><span class="p">,</span> <span class="n">ob</span><span class="p">)</span>
+        <span class="n">s_to_a</span> <span class="o">=</span> <span class="n">_inverse_cdf_batch</span><span class="p">(</span><span class="n">fa</span><span class="p">,</span> <span class="n">fm</span><span class="p">,</span> <span class="n">eps</span><span class="p">)</span>
+        <span class="n">s_to_b</span> <span class="o">=</span> <span class="n">_inverse_cdf_batch</span><span class="p">(</span><span class="n">fb</span><span class="p">,</span> <span class="n">fm</span><span class="p">,</span> <span class="n">eps</span><span class="p">)</span>
         <span class="n">u_edges</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">s_to_a</span> <span class="o">-</span> <span class="n">s_to_b</span><span class="p">)</span>
         <span class="n">u_centers</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">u_edges</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">u_edges</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:])</span>
         <span class="n">u_centers</span> <span class="o">*=</span> <span class="n">line_conf</span><span class="p">[</span><span class="n">idx_v</span><span class="p">[</span><span class="n">sl</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span>
         <span class="k">return</span> <span class="n">u_centers</span>
 
-    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">rest</span><span class="p">,</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">blocks</span><span class="p">)))),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">transport</span><span class="p">,</span> <span class="n">blocks</span><span class="p">)),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 
 
 <span class="c1"># ============================================================================</span>
