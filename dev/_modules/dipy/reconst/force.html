@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.reconst.force &#8212; dipy 1.13.0.dev0+git20261222.eb5a216 documentation</title>
+    <title>dipy.reconst.force &#8212; dipy 1.13.0.dev0+git20261223.b8229dc documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=8e6cc3e3"></script>
+    <script src="../../../_static/documentation_options.js?v=1842678a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -2187,6 +2187,14 @@ document.write(`
             <span class="n">params_arrays</span><span class="p">[</span><span class="s2">"ambiguity"</span><span class="p">]</span> <span class="o">=</span> <span class="n">A</span>
             <span class="n">params_arrays</span><span class="p">[</span><span class="s2">"entropy"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n_vox</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
 
+        <span class="n">b0s</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">gtab</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">gtab</span><span class="o">.</span><span class="n">b0s_mask</span>
+        <span class="k">if</span> <span class="n">b0s</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">b0s</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="n">pred</span> <span class="o">=</span> <span class="n">params_arrays</span><span class="p">[</span><span class="s2">"predicted_signal"</span><span class="p">]</span>
+            <span class="n">scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"ij,ij-&gt;i"</span><span class="p">,</span> <span class="n">data2d</span><span class="p">,</span> <span class="n">pred</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"ij,ij-&gt;i"</span><span class="p">,</span> <span class="n">pred</span><span class="p">,</span> <span class="n">pred</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">EPSILON</span>
+            <span class="p">)</span>
+            <span class="n">params_arrays</span><span class="p">[</span><span class="s2">"s0"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">scale</span> <span class="o">*</span> <span class="n">pred</span><span class="p">[:,</span> <span class="n">b0s</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+
         <span class="c1"># Per-microstructure uncertainty and ambiguity from posterior density.</span>
         <span class="c1"># The FWHM-KDE ambiguity is the dominant serial cost; numpy releases the</span>
         <span class="c1"># GIL on its large reductions, so fan the per-parameter loop over threads.</span>
@@ -2351,6 +2359,14 @@ document.write(`
     <span class="k">def</span><span class="w"> </span><span class="nf">predicted_signal</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Predicted signal from matched library entry (cleaned DWI)."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"predicted_signal"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">S0_hat</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""S0: b0 signal of the matched signal scaled to the data by least squares.</span>
+
+<span class="sd">        None when the gradient table has no b0 volumes.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"s0"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">uncertainty</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dipy.workflows.reconst &#8212; dipy 1.13.0.dev0+git20261222.eb5a216 documentation</title>
+    <title>dipy.workflows.reconst &#8212; dipy 1.13.0.dev0+git20261223.b8229dc documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   
 <link rel="stylesheet" href="../../../_static/styles/grg-sphinx-theme.css"/>
 
-    <script src="../../../_static/documentation_options.js?v=8e6cc3e3"></script>
+    <script src="../../../_static/documentation_options.js?v=1842678a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
@@ -934,6 +934,7 @@ document.write(`
     <span class="n">mode</span> <span class="k">as</span> <span class="n">get_mode</span><span class="p">,</span>
     <span class="n">radial_diffusivity</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.force</span><span class="w"> </span><span class="kn">import</span> <span class="n">MICRO_PARAMS</span><span class="p">,</span> <span class="n">FORCEModel</span><span class="p">,</span> <span class="n">force_peaks</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.forecast</span><span class="w"> </span><span class="kn">import</span> <span class="n">ForecastModel</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.fwdti</span><span class="w"> </span><span class="kn">import</span> <span class="n">FreeWaterTensorModel</span><span class="p">,</span> <span class="n">common_fit_methods</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.gqi</span><span class="w"> </span><span class="kn">import</span> <span class="n">GeneralizedQSamplingModel</span>
@@ -957,9 +958,10 @@ document.write(`
     <span class="n">sph_harm_lookup</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.segment.tissue</span><span class="w"> </span><span class="kn">import</span> <span class="n">TissueClassifierHMRF</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.sims.force</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_FORCE_SEED</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.sims.force</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_FORCE_SEED</span><span class="p">,</span> <span class="n">get_default_diffusivity_config</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.deprecator</span><span class="w"> </span><span class="kn">import</span> <span class="n">deprecated_params</span><span class="p">,</span> <span class="n">warning_for_keywords</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.workflows.workflow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Workflow</span>
 
 
@@ -4536,6 +4538,7 @@ document.write(`
         <span class="n">out_kfa</span><span class="o">=</span><span class="s2">"kfa.nii.gz"</span><span class="p">,</span>
         <span class="n">out_entropy</span><span class="o">=</span><span class="s2">"entropy.nii.gz"</span><span class="p">,</span>
         <span class="n">out_predicted_signal</span><span class="o">=</span><span class="s2">"predicted_signal.nii.gz"</span><span class="p">,</span>
+        <span class="n">out_s0</span><span class="o">=</span><span class="s2">"s0.nii.gz"</span><span class="p">,</span>
         <span class="n">out_pam</span><span class="o">=</span><span class="s2">"peaks.pam5"</span><span class="p">,</span>
         <span class="n">out_micro_uncertainty_dir</span><span class="o">=</span><span class="s2">"microstructure_uncertainty"</span><span class="p">,</span>
         <span class="n">out_micro_ambiguity_dir</span><span class="o">=</span><span class="s2">"microstructure_ambiguity"</span><span class="p">,</span>
@@ -4622,7 +4625,7 @@ document.write(`
 <span class="sd">        save_metrics : variable string, optional</span>
 <span class="sd">            List of metrics to save. Possible values: fa, md, rd, wm_fraction,</span>
 <span class="sd">            gm_fraction, csf_fraction, num_fibers, dispersion, nd, ufa, uncertainty,</span>
-<span class="sd">            ambiguity, mk, ak, rk, kfa, entropy, predicted_signal.</span>
+<span class="sd">            ambiguity, mk, ak, rk, kfa, entropy, predicted_signal, s0.</span>
 <span class="sd">            If not set, all available metrics are saved.</span>
 <span class="sd">        verbose : bool, optional</span>
 <span class="sd">            Whether to print verbose messages during processing.</span>
@@ -4664,6 +4667,8 @@ document.write(`
 <span class="sd">            Name of the entropy volume to be saved (requires use_posterior).</span>
 <span class="sd">        out_predicted_signal : string, optional</span>
 <span class="sd">            Name of the predicted signal volume to be saved.</span>
+<span class="sd">        out_s0 : string, optional</span>
+<span class="sd">            Name of the S0 volume to be saved (requires b0 volumes).</span>
 <span class="sd">        out_pam : string, optional</span>
 <span class="sd">            Name of the peaks file to be saved (in .pam5 format).</span>
 <span class="sd">        out_micro_uncertainty_dir : string, optional</span>
@@ -4682,10 +4687,6 @@ document.write(`
 <span class="sd">        .. footbibliography::</span>
 
 <span class="sd">        """</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.force</span><span class="w"> </span><span class="kn">import</span> <span class="n">MICRO_PARAMS</span><span class="p">,</span> <span class="n">FORCEModel</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.sims.force</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_default_diffusivity_config</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
-
         <span class="n">use_posterior</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">use_exact</span>
         <span class="n">save_metrics</span> <span class="o">=</span> <span class="n">save_metrics</span> <span class="ow">or</span> <span class="p">[]</span>
 
@@ -4761,6 +4762,7 @@ document.write(`
             <span class="n">okfa</span><span class="p">,</span>
             <span class="n">oentropy</span><span class="p">,</span>
             <span class="n">opredicted_signal</span><span class="p">,</span>
+            <span class="n">os0</span><span class="p">,</span>
             <span class="n">opeaks</span><span class="p">,</span>
             <span class="n">omicro_unc_dir</span><span class="p">,</span>
             <span class="n">omicro_amb_dir</span><span class="p">,</span>
@@ -4812,8 +4814,6 @@ document.write(`
                 <span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span>
                 <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.io.peaks</span><span class="w"> </span><span class="kn">import</span> <span class="n">save_pam</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.reconst.force</span><span class="w"> </span><span class="kn">import</span> <span class="n">force_peaks</span>
 
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Extracting peaks..."</span><span class="p">)</span>
             <span class="n">res_peaks</span> <span class="o">=</span> <span class="n">force_peaks</span><span class="p">(</span><span class="n">force_fit</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="n">mask</span><span class="p">)</span>
@@ -4840,6 +4840,9 @@ document.write(`
                 <span class="n">conditional_metrics</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="s2">"mk"</span><span class="p">,</span> <span class="s2">"ak"</span><span class="p">,</span> <span class="s2">"rk"</span><span class="p">,</span> <span class="s2">"kfa"</span><span class="p">])</span>
             <span class="k">if</span> <span class="n">use_posterior</span><span class="p">:</span>
                 <span class="n">conditional_metrics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"entropy"</span><span class="p">)</span>
+            <span class="n">has_b0</span> <span class="o">=</span> <span class="n">gtab</span><span class="o">.</span><span class="n">b0s_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">has_b0</span><span class="p">:</span>
+                <span class="n">conditional_metrics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"s0"</span><span class="p">)</span>
 
             <span class="n">metrics_to_save</span> <span class="o">=</span> <span class="n">save_metrics</span> <span class="ow">or</span> <span class="p">(</span><span class="n">always_metrics</span> <span class="o">+</span> <span class="n">conditional_metrics</span><span class="p">)</span>
 
@@ -4862,6 +4865,7 @@ document.write(`
                 <span class="s2">"kfa"</span><span class="p">:</span> <span class="p">(</span><span class="n">okfa</span><span class="p">,</span> <span class="n">force_fit</span><span class="o">.</span><span class="n">kfa</span><span class="p">),</span>
                 <span class="s2">"entropy"</span><span class="p">:</span> <span class="p">(</span><span class="n">oentropy</span><span class="p">,</span> <span class="n">force_fit</span><span class="o">.</span><span class="n">entropy</span><span class="p">),</span>
                 <span class="s2">"predicted_signal"</span><span class="p">:</span> <span class="p">(</span><span class="n">opredicted_signal</span><span class="p">,</span> <span class="n">force_fit</span><span class="o">.</span><span class="n">predicted_signal</span><span class="p">),</span>
+                <span class="s2">"s0"</span><span class="p">:</span> <span class="p">(</span><span class="n">os0</span><span class="p">,</span> <span class="n">force_fit</span><span class="o">.</span><span class="n">S0_hat</span> <span class="k">if</span> <span class="n">has_b0</span> <span class="k">else</span> <span class="kc">None</span><span class="p">),</span>
             <span class="p">}</span>
 
             <span class="k">for</span> <span class="n">metric</span> <span class="ow">in</span> <span class="n">metrics_to_save</span><span class="p">:</span>
@@ -5136,7 +5140,6 @@ document.write(`
 <span class="sd">        .. footbibliography::</span>
 
 <span class="sd">        """</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">dipy.utils.optpkg</span><span class="w"> </span><span class="kn">import</span> <span class="n">optional_package</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">_as_interval</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
             <span class="n">values</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="p">)</span>
